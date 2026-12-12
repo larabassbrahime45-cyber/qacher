@@ -1,0 +1,660 @@
+import { useRef, useState } from "react";
+import { t } from "../lib/i18n";
+import { useStore } from "../lib/store";
+import type { Category, Location, Payment, Product, User } from "../lib/types";
+import { money, newId, parsePrice } from "../lib/util";
+
+export function Produits() {
+  const { data, saveData, showToast } = useStore();
+  const lang = data.settings.lang;
+  const [catId, setCatId] = useState(data.categories[0]?.id || "");
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [catEdit, setCatEdit] = useState<Category | null>(null);
+
+  const products = data.products.filter((p) => !catId || p.catId === catId);
+
+  function saveProduct(p: Product) {
+    const list = data.products.some((x) => x.id === p.id)
+      ? data.products.map((x) => (x.id === p.id ? p : x))
+      : [...data.products, p];
+    saveData({ ...data, products: list });
+    setEditing(null);
+    showToast(t(lang, "Produit enregistré", "تم حفظ المنتج"));
+  }
+
+  function saveCat(c: Category) {
+    const list = data.categories.some((x) => x.id === c.id)
+      ? data.categories.map((x) => (x.id === c.id ? c : x))
+      : [...data.categories, c];
+    saveData({ ...data, categories: list });
+    setCatEdit(null);
+    setCatId(c.id);
+    showToast(t(lang, "Catégorie enregistrée", "تم حفظ الفئة"));
+  }
+
+  return (
+    <div>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn-gold"
+          onClick={() =>
+            setEditing({
+              id: newId(),
+              code: "",
+              name: "",
+              price: 0,
+              catId: catId || data.categories[0]?.id || "",
+              active: true,
+              avail: "all",
+            })
+          }
+        >
+          + {t(lang, "Produit", "منتج")}
+        </button>
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={() => setCatEdit({ id: newId(), name: "" })}
+        >
+          + {t(lang, "Catégorie", "فئة")}
+        </button>
+      </div>
+      <div className="cat-row">
+        <button
+          type="button"
+          className={`cat-btn ${!catId ? "btn-active" : ""}`}
+          onClick={() => setCatId("")}
+        >
+          {t(lang, "Toutes", "الكل")}
+        </button>
+        {data.categories.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`cat-btn ${catId === c.id ? "btn-active" : ""}`}
+            onClick={() => setCatId(c.id)}
+            onDoubleClick={() => setCatEdit(c)}
+          >
+            {c.name}
+          </button>
+        ))}
+      </div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>{t(lang, "Code", "رمز")}</th>
+              <th>{t(lang, "Nom", "الاسم")}</th>
+              <th>{t(lang, "Prix", "السعر")}</th>
+              <th>{t(lang, "Dispo", "التوفر")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {products.map((p) => (
+              <tr key={p.id} className={p.active ? undefined : "muted-row"}>
+                <td>{p.code}</td>
+                <td>{p.name}</td>
+                <td>{money(p.price, data.settings.currency)}</td>
+                <td>{p.avail}</td>
+                <td>
+                  <button type="button" className="btn-ghost" onClick={() => setEditing(p)}>
+                    {t(lang, "Modifier", "تعديل")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {editing && (
+        <ProductDialog
+          product={editing}
+          categories={data.categories}
+          lang={lang}
+          onClose={() => setEditing(null)}
+          onSave={saveProduct}
+          onDelete={() => {
+            saveData({ ...data, products: data.products.filter((x) => x.id !== editing.id) });
+            setEditing(null);
+            showToast(t(lang, "Produit supprimé", "تم حذف المنتج"));
+          }}
+        />
+      )}
+      {catEdit && (
+        <div className="modal-backdrop" onClick={() => setCatEdit(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{t(lang, "Catégorie", "فئة")}</h2>
+            <div className="form-grid">
+              <label>
+                {t(lang, "Nom", "الاسم")}
+                <input
+                  value={catEdit.name}
+                  onChange={(e) => setCatEdit({ ...catEdit, name: e.target.value })}
+                />
+              </label>
+            </div>
+            <div className="row-actions" style={{ marginTop: "0.8rem" }}>
+              <button type="button" className="btn-ghost" onClick={() => setCatEdit(null)}>
+                {t(lang, "Annuler", "إلغاء")}
+              </button>
+              <button
+                type="button"
+                className="btn-gold"
+                onClick={() => catEdit.name.trim() && saveCat({ ...catEdit, name: catEdit.name.trim() })}
+              >
+                {t(lang, "Enregistrer", "حفظ")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProductDialog({
+  product,
+  categories,
+  lang,
+  onClose,
+  onSave,
+  onDelete,
+}: {
+  product: Product;
+  categories: Category[];
+  lang: "fr" | "ar";
+  onClose: () => void;
+  onSave: (p: Product) => void;
+  onDelete: () => void;
+}) {
+  const [p, setP] = useState(product);
+  const [price, setPrice] = useState(String(product.price));
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <h2>{t(lang, "Produit", "منتج")}</h2>
+        <div className="form-grid">
+          <label>
+            {t(lang, "Code", "رمز")}
+            <input value={p.code} onChange={(e) => setP({ ...p, code: e.target.value })} />
+          </label>
+          <label>
+            {t(lang, "Nom", "الاسم")}
+            <input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} />
+          </label>
+          <label>
+            {t(lang, "Prix", "السعر")}
+            <input value={price} onChange={(e) => setPrice(e.target.value)} />
+          </label>
+          <label>
+            {t(lang, "Catégorie", "فئة")}
+            <select value={p.catId} onChange={(e) => setP({ ...p, catId: e.target.value })}>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t(lang, "Disponibilité", "التوفر")}
+            <select
+              value={p.avail}
+              onChange={(e) => setP({ ...p, avail: e.target.value as Product["avail"] })}
+            >
+              <option value="all">{t(lang, "Toute la journée", "طوال اليوم")}</option>
+              <option value="matin">{t(lang, "Matin", "صباحي")}</option>
+              <option value="soir">{t(lang, "Soir", "مسائي")}</option>
+            </select>
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input
+              type="checkbox"
+              checked={p.active}
+              onChange={(e) => setP({ ...p, active: e.target.checked })}
+            />
+            {t(lang, "Actif", "نشط")}
+          </label>
+        </div>
+        <div className="row-actions" style={{ marginTop: "0.8rem" }}>
+          <button type="button" className="btn-danger" onClick={onDelete}>
+            {t(lang, "Supprimer", "حذف")}
+          </button>
+          <button
+            type="button"
+            className="btn-gold"
+            onClick={() => {
+              const pr = parsePrice(price);
+              if (!p.name.trim() || pr < 0) return;
+              onSave({ ...p, name: p.name.trim(), price: pr });
+            }}
+          >
+            {t(lang, "Enregistrer", "حفظ")}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function Paiements() {
+  const { data, saveData, showToast } = useStore();
+  const lang = data.settings.lang;
+  const [edit, setEdit] = useState<Payment | null>(null);
+
+  return (
+    <div>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn-gold"
+          onClick={() => setEdit({ id: newId(), name: "", active: true })}
+        >
+          + {t(lang, "Paiement", "دفع")}
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>{t(lang, "Nom", "الاسم")}</th>
+              <th>{t(lang, "Actif", "نشط")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {data.payments.map((p) => (
+              <tr key={p.id}>
+                <td>{p.name}</td>
+                <td>{p.active ? "✓" : "—"}</td>
+                <td>
+                  <button type="button" className="btn-ghost" onClick={() => setEdit(p)}>
+                    {t(lang, "Modifier", "تعديل")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && (
+        <div className="modal-backdrop" onClick={() => setEdit(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{t(lang, "Paiement", "دفع")}</h2>
+            <div className="form-grid">
+              <label>
+                {t(lang, "Nom", "الاسم")}
+                <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={edit.active}
+                  onChange={(e) => setEdit({ ...edit, active: e.target.checked })}
+                />
+                {t(lang, "Actif", "نشط")}
+              </label>
+            </div>
+            <div className="row-actions" style={{ marginTop: "0.8rem" }}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  saveData({ ...data, payments: data.payments.filter((x) => x.id !== edit.id) });
+                  setEdit(null);
+                }}
+              >
+                {t(lang, "Supprimer", "حذف")}
+              </button>
+              <button
+                type="button"
+                className="btn-gold"
+                onClick={() => {
+                  if (!edit.name.trim()) return;
+                  const list = data.payments.some((x) => x.id === edit.id)
+                    ? data.payments.map((x) => (x.id === edit.id ? { ...edit, name: edit.name.trim() } : x))
+                    : [...data.payments, { ...edit, name: edit.name.trim() }];
+                  saveData({ ...data, payments: list });
+                  setEdit(null);
+                  showToast(t(lang, "Enregistré", "تم الحفظ"));
+                }}
+              >
+                {t(lang, "Enregistrer", "حفظ")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Serveurs() {
+  const { data, saveData, showToast } = useStore();
+  const lang = data.settings.lang;
+  const [edit, setEdit] = useState<User | null>(null);
+  const servers = data.users.filter((u) => u.role === "serveur");
+
+  return (
+    <div>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn-gold"
+          onClick={() =>
+            setEdit({ id: newId(), name: "", role: "serveur", pin: "", shift: "all", locationIds: [] })
+          }
+        >
+          + {t(lang, "Serveur", "نادل")}
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>{t(lang, "Nom", "الاسم")}</th>
+              <th>{t(lang, "Service", "الدوام")}</th>
+              <th>{t(lang, "Lieux", "الأماكن")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {servers.map((u) => (
+              <tr key={u.id}>
+                <td>{u.name}</td>
+                <td>{u.shift || "all"}</td>
+                <td>
+                  {u.locationIds
+                    .map((id) => data.locations.find((l) => l.id === id)?.name)
+                    .filter(Boolean)
+                    .join(", ")}
+                </td>
+                <td>
+                  <button type="button" className="btn-ghost" onClick={() => setEdit(u)}>
+                    {t(lang, "Modifier", "تعديل")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && (
+        <div className="modal-backdrop" onClick={() => setEdit(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{t(lang, "Serveur", "نادل")}</h2>
+            <div className="form-grid">
+              <label>
+                {t(lang, "Nom", "الاسم")}
+                <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+              </label>
+              <label>
+                {t(lang, "Service", "الدوام")}
+                <select
+                  value={edit.shift || "all"}
+                  onChange={(e) => setEdit({ ...edit, shift: e.target.value as User["shift"] })}
+                >
+                  <option value="all">{t(lang, "Toute la journée", "طوال اليوم")}</option>
+                  <option value="matin">{t(lang, "Matin", "صباحي")}</option>
+                  <option value="soir">{t(lang, "Soir", "مسائي")}</option>
+                </select>
+              </label>
+              <div>
+                <div style={{ color: "var(--muted)", marginBottom: 6 }}>
+                  {t(lang, "Lieux assignés", "الأماكن المعينة")}
+                </div>
+                <div className="chip-row">
+                  {data.locations.map((l) => {
+                    const on = edit.locationIds.includes(l.id);
+                    return (
+                      <button
+                        key={l.id}
+                        type="button"
+                        className={`chip ${on ? "btn-active" : "btn-ghost"}`}
+                        onClick={() =>
+                          setEdit({
+                            ...edit,
+                            locationIds: on
+                              ? edit.locationIds.filter((x) => x !== l.id)
+                              : [...edit.locationIds, l.id],
+                          })
+                        }
+                      >
+                        {l.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+            <div className="row-actions" style={{ marginTop: "0.8rem" }}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  saveData({ ...data, users: data.users.filter((x) => x.id !== edit.id) });
+                  setEdit(null);
+                }}
+              >
+                {t(lang, "Supprimer", "حذف")}
+              </button>
+              <button
+                type="button"
+                className="btn-gold"
+                onClick={() => {
+                  if (!edit.name.trim()) return;
+                  const next = { ...edit, name: edit.name.trim() };
+                  const list = data.users.some((x) => x.id === edit.id)
+                    ? data.users.map((x) => (x.id === edit.id ? next : x))
+                    : [...data.users, next];
+                  saveData({ ...data, users: list });
+                  setEdit(null);
+                  showToast(t(lang, "Enregistré", "تم الحفظ"));
+                }}
+              >
+                {t(lang, "Enregistrer", "حفظ")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Lieux() {
+  const { data, saveData, showToast } = useStore();
+  const lang = data.settings.lang;
+  const [edit, setEdit] = useState<Location | null>(null);
+
+  return (
+    <div>
+      <div className="toolbar">
+        <button
+          type="button"
+          className="btn-gold"
+          onClick={() => setEdit({ id: newId(), name: "", tables: 8 })}
+        >
+          + {t(lang, "Lieu", "مكان")}
+        </button>
+      </div>
+      <div className="table-wrap">
+        <table className="data">
+          <thead>
+            <tr>
+              <th>{t(lang, "Nom", "الاسم")}</th>
+              <th>{t(lang, "Tables", "طاولات")}</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {data.locations.map((l) => (
+              <tr key={l.id}>
+                <td>{l.name}</td>
+                <td>{l.tables}</td>
+                <td>
+                  <button type="button" className="btn-ghost" onClick={() => setEdit(l)}>
+                    {t(lang, "Modifier", "تعديل")}
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {edit && (
+        <div className="modal-backdrop" onClick={() => setEdit(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{t(lang, "Lieu", "مكان")}</h2>
+            <div className="form-grid">
+              <label>
+                {t(lang, "Nom", "الاسم")}
+                <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
+              </label>
+              <label>
+                {t(lang, "Nombre de tables", "عدد الطاولات")}
+                <input
+                  type="number"
+                  min={0}
+                  value={edit.tables}
+                  onChange={(e) => setEdit({ ...edit, tables: Math.max(0, Number(e.target.value) || 0) })}
+                />
+              </label>
+            </div>
+            <div className="row-actions" style={{ marginTop: "0.8rem" }}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  saveData({ ...data, locations: data.locations.filter((x) => x.id !== edit.id) });
+                  setEdit(null);
+                }}
+              >
+                {t(lang, "Supprimer", "حذف")}
+              </button>
+              <button
+                type="button"
+                className="btn-gold"
+                onClick={() => {
+                  if (!edit.name.trim()) return;
+                  const next = { ...edit, name: edit.name.trim() };
+                  const list = data.locations.some((x) => x.id === edit.id)
+                    ? data.locations.map((x) => (x.id === edit.id ? next : x))
+                    : [...data.locations, next];
+                  saveData({ ...data, locations: list });
+                  setEdit(null);
+                  showToast(t(lang, "Enregistré", "تم الحفظ"));
+                }}
+              >
+                {t(lang, "Enregistrer", "حفظ")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Parametres() {
+  const { data, updateSettings, saveData, showToast, backupJson, restoreJson } = useStore();
+  const lang = data.settings.lang;
+  const [cfg, setCfg] = useState({ ...data.settings });
+  const [adminPin, setAdminPin] = useState(
+    data.users.find((u) => u.role === "admin")?.pin || "1234",
+  );
+  const [caissPin, setCaissPin] = useState(
+    data.users.find((u) => u.role === "caissier")?.pin || "1111",
+  );
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="panel-box" style={{ padding: "1rem" }}>
+      <div className="form-grid" style={{ maxWidth: 480 }}>
+        <label>
+          {t(lang, "Restaurant", "المطعم")}
+          <input value={cfg.restaurant} onChange={(e) => setCfg({ ...cfg, restaurant: e.target.value })} />
+        </label>
+        <label>
+          {t(lang, "Devise", "العملة")}
+          <input value={cfg.currency} onChange={(e) => setCfg({ ...cfg, currency: e.target.value })} />
+        </label>
+        <label>
+          {t(lang, "Début matin", "بداية الصباح")}
+          <input value={cfg.shiftMatin} onChange={(e) => setCfg({ ...cfg, shiftMatin: e.target.value })} />
+        </label>
+        <label>
+          {t(lang, "Début soir", "بداية المساء")}
+          <input value={cfg.shiftSoir} onChange={(e) => setCfg({ ...cfg, shiftSoir: e.target.value })} />
+        </label>
+        <label>
+          {t(lang, "Fin de journée", "نهاية اليوم")}
+          <input value={cfg.shiftEnd} onChange={(e) => setCfg({ ...cfg, shiftEnd: e.target.value })} />
+        </label>
+        <label>
+          {t(lang, "PIN Admin", "رمز المدير")}
+          <input value={adminPin} onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        </label>
+        <label>
+          {t(lang, "PIN Caissier", "رمز أمين الصندوق")}
+          <input value={caissPin} onChange={(e) => setCaissPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+        </label>
+      </div>
+      <div className="toolbar" style={{ marginTop: "1rem" }}>
+        <button
+          type="button"
+          className="btn-gold"
+          onClick={() => {
+            updateSettings(cfg);
+            const users = data.users.map((u) => {
+              if (u.role === "admin") return { ...u, pin: adminPin || u.pin };
+              if (u.role === "caissier") return { ...u, pin: caissPin || u.pin };
+              return u;
+            });
+            saveData({ ...data, settings: { ...data.settings, ...cfg }, users });
+            showToast(t(lang, "Paramètres enregistrés", "تم حفظ الإعدادات"));
+          }}
+        >
+          {t(lang, "Enregistrer", "حفظ")}
+        </button>
+        <button
+          type="button"
+          className="btn-ghost"
+          onClick={() => {
+            const blob = new Blob([backupJson()], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `sauvegarde-adalya-${Date.now()}.json`;
+            a.click();
+          }}
+        >
+          {t(lang, "Sauvegarde complète", "نسخة احتياطية كاملة")}
+        </button>
+        <button type="button" className="btn-ghost" onClick={() => fileRef.current?.click()}>
+          {t(lang, "Restaurer", "استعادة")}
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (!f) return;
+            const text = await f.text();
+            const err = restoreJson(text);
+            showToast(
+              err
+                ? t(lang, "Fichier non reconnu", "ملف غير معروف")
+                : t(lang, "Restauration OK", "تمت الاستعادة"),
+            );
+            e.target.value = "";
+          }}
+        />
+      </div>
+    </div>
+  );
+}
