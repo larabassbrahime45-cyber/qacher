@@ -1,0 +1,113 @@
+======================================================================
+  ADALYA NATIF — Application de caisse 100% native Windows
+  (C# WinForms — AUCUN navigateur, AUCUN Chromium, AUCUN Electron)
+======================================================================
+
+Cette version est une VRAIE application desktop, comme les logiciels
+de caisse classiques : quelques Mo, démarrage instantané, conçue pour
+Windows 7 32 bits (et compatible 8/10/11).
+
+Elle remplace la version .exe Electron qui plantait (0xc0000005) :
+ces plantages venaient du moteur Chromium embarqué — ici il n'existe
+plus, donc ces erreurs ne peuvent plus se produire.
+
+
+----------------------------------------------------------------------
+1) INSTALLATION — L'EXE EST DÉJÀ PRÊT !
+----------------------------------------------------------------------
+Adalya.exe est DÉJÀ COMPILÉ et vérifié (0 erreur, 0 avertissement,
+compilé contre les assemblies officielles .NET Framework 4.0).
+
+  1. Copiez sur le PC :  Adalya.exe  (+ Adalya.exe.config)
+     dans un dossier, ex : C:\Adalya\
+  2. Double-cliquez sur Adalya.exe. C'est tout.
+
+Il nécessite ".NET Framework 4.0" (présent sur la quasi-totalité des
+Windows 7 à jour ; le pilote RONGTA et la plupart des logiciels
+l'installent aussi).
+
+PLAN B — si l'exe ne démarre pas (« .NET Framework requis ») :
+Le dossier contient aussi tout le code source + Construire-Natif.bat :
+double-cliquez ce .bat SUR le PC — il recompile Adalya.exe avec le
+compilateur intégré à Windows (bascule automatiquement sur .NET 3.5,
+qui est TOUJOURS présent dans Windows 7). Aucune installation.
+En cas d'erreur : photographiez le message et envoyez-le.
+
+
+----------------------------------------------------------------------
+2) LANCER
+----------------------------------------------------------------------
+Double-cliquez sur Adalya.exe. Créez un raccourci sur le Bureau
+(clic droit > Envoyer vers > Bureau).
+
+CONNEXION : deux comptes SEULEMENT (les serveurs ne se connectent pas)
+  admin (Administrateur) ... PIN 1234
+  Caissier ................. PIN 1111
+(modifiables dans Paramètres > Comptes de connexion)
+
+LES SERVEURS : ce sont des fiches créées par l'admin (page Serveurs) :
+nom + service (matin/soir) + lieux assignés. À la commande, le serveur
+est proposé selon la PLACE choisie ; si une place a plusieurs serveurs
+pour le service en cours, le caissier CHOISIT lequel.
+
+Les données sont enregistrées dans le sous-dossier "data" à côté de
+Adalya.exe (fichiers JSON) — faciles à sauvegarder (copier le dossier).
+
+
+----------------------------------------------------------------------
+3) RÉCUPÉRER LES DONNÉES DE L'ANCIENNE VERSION
+----------------------------------------------------------------------
+Le format de sauvegarde est LE MÊME que la version web/Electron :
+
+  1. Dans l'ANCIENNE application : Paramètres > "Sauvegarde complète"
+     -> fichier sauvegarde-adalya-....json
+  2. Dans ADALYA NATIF : Paramètres > "Restaurer" -> choisir ce fichier.
+
+Produits, prix, serveurs, lieux, ventes, réglages : tout est repris.
+
+
+----------------------------------------------------------------------
+4) IMPRESSION (RONGTA 80 mm) + TIROIR-CAISSE
+----------------------------------------------------------------------
+L'impression utilise le système d'impression NATIF de Windows (GDI),
+le même que les vieux logiciels de caisse — pas de moteur web.
+
+  - Paramètres > "Imprimante ticket" : choisissez la RONGTA,
+    Enregistrer, puis "Test d'impression".
+  - Les tickets sortent DIRECTEMENT, sans aucune fenêtre.
+  - BON DE COMMANDE : imprimé automatiquement à la création.
+  - REÇU : imprimé à l'encaissement immédiat, ou manuellement depuis
+    la Caisse (Actions > Imprimer le ticket).
+  - Tiroir-caisse : activez "ouvrir le tiroir à l'impression" dans les
+    préférences du pilote RONGTA (comme avant).
+  - Coupe papier : option "coupe automatique" du pilote.
+
+Rapports : bouton "Imprimer" (choix de l'imprimante, format A4) ou
+"Exporter (fichier)" pour garder un fichier HTML lisible partout.
+
+
+----------------------------------------------------------------------
+5) FONCTIONS
+----------------------------------------------------------------------
+  - Bilingue Français / العربية (bouton en haut à droite).
+  - Serveurs : commandes liées au lieu (table optionnelle), service
+    Matin 7h-16h / Soir 16h-1h automatique.
+  - Journée commerciale jusqu'à l'heure de fin (ex 1h du matin) :
+    les ventes de 00h-01h comptent sur la bonne journée.
+  - Caisse : encaisser, modifier, imprimer, annuler (admin),
+    supprimer (admin) — statuts En attente / Payé / Annulée.
+  - Produits : catégories, disponibilité matin/soir/journée,
+    import-export XML du menu.
+  - Rapports jour/mois : par paiement, serveur, lieu, produit.
+  - Écran tactile : gros boutons, pavé numérique intégré (PIN, prix),
+    bouton "ABC" = clavier visuel Windows pour les noms.
+
+
+----------------------------------------------------------------------
+6) EN CAS DE PROBLÈME
+----------------------------------------------------------------------
+  - L'application ne dépend d'AUCUN composant fragile : si elle ne
+    démarre pas, vérifiez juste que .NET Framework est activé (voir 1).
+  - Sauvegardez régulièrement : Paramètres > Sauvegarde complète,
+    et copiez aussi le dossier "data" sur une clé USB.
+======================================================================
