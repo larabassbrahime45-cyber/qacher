@@ -18,6 +18,20 @@ namespace Adalya
     {
         // ------------- TICKET 72 mm -------------
         // type = "bon" (avant paiement) | "recu" (après encaissement)
+        // Imprimantes virtuelles qui ouvrent "Enregistrer sous..." — interdites pour les tickets.
+        static bool IsFilePrinter(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            string n = name.ToLowerInvariant();
+            return n.IndexOf("pdf") >= 0
+                || n.IndexOf("xps") >= 0
+                || n.IndexOf("onenote") >= 0
+                || n.IndexOf("fax") >= 0
+                || n.IndexOf("microsoft print to") >= 0
+                || n.IndexOf("send to onenote") >= 0
+                || n.IndexOf("document writer") >= 0;
+        }
+
         public static bool PrintTicket(Order o, string type, out string error)
         {
             error = "";
@@ -31,6 +45,14 @@ namespace Adalya
                 {
                     // imprimante enregistrée introuvable -> défaut Windows
                     pd.PrinterSettings = new PrinterSettings();
+                }
+                // Ne jamais envoyer le ticket vers PDF/XPS (fenêtre "enregistrer sur le PC")
+                if (IsFilePrinter(pd.PrinterSettings.PrinterName))
+                {
+                    error = I18n.T(
+                        "Choisissez l'imprimante ticket dans Paramètres (pas PDF / enregistrer).",
+                        "اختر طابعة التذاكر من الإعدادات (وليس PDF / حفظ ملف).");
+                    return false;
                 }
                 // 72 mm = 2.835 pouces = 283 centièmes ; hauteur généreuse (le rouleau coupe)
                 PaperSize ps = new PaperSize("Ticket72", 283, 1400);

@@ -685,6 +685,11 @@ namespace Adalya
             int selPr = 0, ip = 1;
             foreach (string pr in PrinterSettings.InstalledPrinters)
             {
+                // Ne pas proposer PDF/XPS (évite la fenêtre "enregistrer sur le PC")
+                string low = pr.ToLowerInvariant();
+                if (low.IndexOf("pdf") >= 0 || low.IndexOf("xps") >= 0 || low.IndexOf("onenote") >= 0
+                    || low.IndexOf("fax") >= 0 || low.IndexOf("document writer") >= 0)
+                    continue;
                 cbPr.Items.Add(pr);
                 if (pr == Store.Cfg.PrinterName) selPr = ip;
                 ip++;
