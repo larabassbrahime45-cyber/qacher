@@ -40,6 +40,21 @@ export function Caisse() {
     byPay.set(k, (byPay.get(k) || 0) + o.total);
   }
 
+  const waiterCards = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; orders: Order[] }>();
+    for (const u of data.users.filter((x) => x.role === "serveur")) {
+      map.set(u.id, { id: u.id, name: u.name, orders: [] });
+    }
+    for (const o of orders) {
+      if (o.status === "cancelled") continue;
+      const key = o.serverId || o.serverName || "_";
+      const existing = map.get(key);
+      if (existing) existing.orders.push(o);
+      else map.set(key, { id: key, name: o.serverName || t(lang, "Sans employé", "بدون عامل"), orders: [o] });
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, lang === "ar" ? "ar" : "fr"));
+  }, [data.users, orders, lang]);
+
   function editOrder(o: Order) {
     setCart({
       items: o.items.map((i) => ({ ...i })),
@@ -107,49 +122,66 @@ export function Caisse() {
         ))}
       </div>
 
-      {orders.length === 0 ? (
-        <div className="empty">{t(lang, "Aucune commande aujourd'hui.", "لا توجد طلبات اليوم")}</div>
+      {waiterCards.length === 0 ? (
+        <div className="empty">{t(lang, "Aucun employé. Ajoutez-en dans Employés.", "لا يوجد عمّال — أضفهم من صفحة العمّال")}</div>
       ) : (
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>{t(lang, "Heure", "الوقت")}</th>
-                <th>{t(lang, "Lieu", "المكان")}</th>
-                <th>{t(lang, "Employé", "العامل")}</th>
-                <th>{t(lang, "Articles", "أصناف")}</th>
-                <th>{t(lang, "Statut", "الحالة")}</th>
-                <th>{t(lang, "Total", "المجموع")}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {orders.map((o) => {
-                const arts = o.items.reduce((s, i) => s + i.qty, 0);
-                const statut =
-                  o.status === "paid"
-                    ? `${t(lang, "Payé", "مدفوع")} · ${o.paymentName}`
-                    : o.status === "cancelled"
-                      ? t(lang, "Annulée", "ملغى")
-                      : t(lang, "En attente", "قيد الانتظار");
-                return (
-                  <tr key={o.id} className={o.status === "cancelled" ? "muted-row" : undefined}>
-                    <td>{fmtTime(o.dateISO)}</td>
-                    <td>{o.locationName}</td>
-                    <td>{o.serverName}</td>
-                    <td>{arts}</td>
-                    <td className={`status-${o.status}`}>{statut}</td>
-                    <td>{money(o.total, data.settings.currency)}</td>
-                    <td>
-                      <button type="button" className="btn-ghost" onClick={() => setActionOrder(o)}>
-                        {t(lang, "Actions", "إجراءات")}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="waiter-grid">
+          {waiterCards.map((w) => {
+            const pending = w.orders.filter((o) => o.status === "open");
+            const pendingTotal = pending.reduce((s, o) => s + o.total, 0);
+            return (
+              <article key={w.id} className="waiter-card">
+                <header className="waiter-card-head">
+                  <strong>{w.name}</strong>
+                  <small>
+                    {w.orders.length} {t(lang, "commandes", "طلبات")}
+                    {pending.length > 0
+                      ? ` · ${t(lang, "en attente", "قيد الانتظار")}: ${money(pendingTotal, data.settings.currency)}`
+                      : ""}
+                  </small>
+                </header>
+                <div className="waiter-card-body">
+                  {w.orders.length === 0 ? (
+                    <div className="waiter-empty">
+                      {t(lang, "Aucune commande pour cet employé.", "لا طلبات لهذا العامل")}
+                    </div>
+                  ) : (
+                    w.orders.map((o) => {
+                      const arts = o.items.reduce((s, i) => s + i.qty, 0);
+                      const statut =
+                        o.status === "paid"
+                          ? `${t(lang, "Payé", "مدفوع")} · ${o.paymentName}`
+                          : t(lang, "En attente", "قيد الانتظار");
+                      return (
+                        <div key={o.id} className="waiter-order">
+                          <div className="waiter-order-top">
+                            <span>
+                              {fmtTime(o.dateISO)} · {o.locationName}
+                            </span>
+                            <strong style={{ color: "var(--gold)" }}>
+                              {money(o.total, data.settings.currency)}
+                            </strong>
+                          </div>
+                          <div className="waiter-order-meta">
+                            {arts} {t(lang, "articles", "أصناف")} ·{" "}
+                            <span className={`status-${o.status}`}>{statut}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn-ghost"
+                            style={{ width: "100%" }}
+                            onClick={() => setActionOrder(o)}
+                          >
+                            {t(lang, "Actions", "إجراءات")}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
