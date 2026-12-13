@@ -86,6 +86,17 @@ namespace Adalya
         public string Lang = "fr";
         public int CopiesBon = 1;    // nb de tickets imprimés pour le bon de commande (1 ou 2)
         public int CopiesRecu = 1;   // nb de tickets imprimés pour le reçu (1 ou 2)
+
+        // E-mail / SMTP — envoi des rapports (manuel + auto à la clôture)
+        public bool EmailEnabled = false;
+        public bool EmailAutoClose = true;   // envoyer automatiquement à la clôture du jour
+        public string EmailTo = "Larabass.brahime.45@gmail.com";
+        public string EmailFrom = "Larabass.brahime.45@gmail.com";
+        public string SmtpHost = "smtp.gmail.com";
+        public int SmtpPort = 587;
+        public bool SmtpSsl = true;
+        public string SmtpUser = "Larabass.brahime.45@gmail.com";
+        public string SmtpPass = "";
     }
 
     // ---------------- Traduction ----------------
@@ -495,6 +506,15 @@ namespace Adalya
                 s.CopiesRecu = GInt(d, "copiesRecu", 1);
                 if (s.CopiesBon < 1) s.CopiesBon = 1; if (s.CopiesBon > 2) s.CopiesBon = 2;
                 if (s.CopiesRecu < 1) s.CopiesRecu = 1; if (s.CopiesRecu > 2) s.CopiesRecu = 2;
+                s.EmailEnabled = GB(d, "emailEnabled", false);
+                s.EmailAutoClose = GB(d, "emailAutoClose", true);
+                s.EmailTo = GS(d, "emailTo", "Larabass.brahime.45@gmail.com");
+                s.EmailFrom = GS(d, "emailFrom", "Larabass.brahime.45@gmail.com");
+                s.SmtpHost = GS(d, "smtpHost", "smtp.gmail.com");
+                s.SmtpPort = GInt(d, "smtpPort", 587);
+                s.SmtpSsl = GB(d, "smtpSsl", true);
+                s.SmtpUser = GS(d, "smtpUser", "Larabass.brahime.45@gmail.com");
+                s.SmtpPass = GS(d, "smtpPass", "");
             }
             return s;
         }
@@ -564,6 +584,15 @@ namespace Adalya
             d["shiftMatin"] = s.ShiftMatin; d["shiftSoir"] = s.ShiftSoir; d["shiftEnd"] = s.ShiftEnd;
             d["printerName"] = s.PrinterName; d["lang"] = s.Lang;
             d["copiesBon"] = s.CopiesBon; d["copiesRecu"] = s.CopiesRecu;
+            d["emailEnabled"] = s.EmailEnabled;
+            d["emailAutoClose"] = s.EmailAutoClose;
+            d["emailTo"] = s.EmailTo;
+            d["emailFrom"] = s.EmailFrom;
+            d["smtpHost"] = s.SmtpHost;
+            d["smtpPort"] = s.SmtpPort;
+            d["smtpSsl"] = s.SmtpSsl;
+            d["smtpUser"] = s.SmtpUser;
+            d["smtpPass"] = s.SmtpPass;
             return d;
         }
 

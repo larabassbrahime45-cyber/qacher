@@ -114,6 +114,20 @@ namespace Adalya
             bHtml.Click += delegate { ExportReportHtml(); };
             bar.Controls.Add(bHtml);
 
+            Button bMail = Ui.Ghost(I18n.T("Envoyer e-mail", "إرسال بريد"), 150, 40);
+            bMail.Location = new Point(802, 58);
+            bMail.Click += delegate
+            {
+                string dayKey = Util.TodayKey();
+                if (_rType.SelectedIndex == 0)
+                    dayKey = _rDay.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string err;
+                bool ok = EmailReports.SendDailyReport(dayKey, out err);
+                if (ok) Toast(I18n.T("Rapport envoyé par e-mail", "تم إرسال التقرير بالبريد"));
+                else MessageBox.Show(this, err, "Adalya");
+            };
+            bar.Controls.Add(bMail);
+
             _reportBox = new Panel();
             _reportBox.Dock = DockStyle.Fill;
             _reportBox.AutoScroll = true;
