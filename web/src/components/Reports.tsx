@@ -57,7 +57,7 @@ export function Reports() {
       byLoc: [...byLoc.entries()].sort((a, b) => b[1] - a[1]),
       byProduct: [...byProduct.entries()].sort((a, b) => b[1].total - a[1].total),
       byOpen: open.map((o) => [
-        `${o.locationName}${o.table != null ? " T" + o.table : ""}`,
+        `${o.locationName}${o.serverName ? " · " + o.serverName : ""}`,
         money(o.total, data.settings.currency),
       ]),
     };

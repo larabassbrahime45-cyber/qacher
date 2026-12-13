@@ -348,7 +348,7 @@ export function Serveurs() {
             setEdit({ id: newId(), name: "", role: "serveur", pin: "", shift: "all", locationIds: [] })
           }
         >
-          + {t(lang, "Serveur", "نادل")}
+          + {t(lang, "Employé", "عامل")}
         </button>
       </div>
       <div className="table-wrap">
@@ -385,7 +385,7 @@ export function Serveurs() {
       {edit && (
         <div className="modal-backdrop" onClick={() => setEdit(null)}>
           <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{t(lang, "Serveur", "نادل")}</h2>
+            <h2>{t(lang, "Employé", "عامل")}</h2>
             <div className="form-grid">
               <label>
                 {t(lang, "Nom", "الاسم")}
@@ -469,14 +469,32 @@ export function Lieux() {
   const { data, saveData, showToast } = useStore();
   const lang = data.settings.lang;
   const [edit, setEdit] = useState<Location | null>(null);
+  const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
+
+  function openEdit(loc: Location) {
+    const draft: Record<string, string> = {};
+    for (const p of data.products) {
+      const override = loc.prices?.[p.id];
+      draft[p.id] = override != null ? String(override) : "";
+    }
+    setPriceDraft(draft);
+    setEdit({ ...loc, prices: { ...(loc.prices || {}) } });
+  }
 
   return (
     <div>
+      <div className="sample-banner">
+        {t(
+          lang,
+          "Pour chaque lieu (ex. VIP), définissez les prix utilisés à la commande. Laissez vide pour le prix catalogue.",
+          "لكل مكان (مثل VIP) ضع الأسعار التي تظهر عند الطلب. اتركه فارغًا لاستخدام سعر القائمة.",
+        )}
+      </div>
       <div className="toolbar">
         <button
           type="button"
           className="btn-gold"
-          onClick={() => setEdit({ id: newId(), name: "", tables: 8 })}
+          onClick={() => openEdit({ id: newId(), name: "", prices: {} })}
         >
           + {t(lang, "Lieu", "مكان")}
         </button>
@@ -486,7 +504,7 @@ export function Lieux() {
           <thead>
             <tr>
               <th>{t(lang, "Nom", "الاسم")}</th>
-              <th>{t(lang, "Tables", "طاولات")}</th>
+              <th>{t(lang, "Prix personnalisés", "أسعار مخصصة")}</th>
               <th />
             </tr>
           </thead>
@@ -494,10 +512,10 @@ export function Lieux() {
             {data.locations.map((l) => (
               <tr key={l.id}>
                 <td>{l.name}</td>
-                <td>{l.tables}</td>
+                <td>{Object.keys(l.prices || {}).length}</td>
                 <td>
-                  <button type="button" className="btn-ghost" onClick={() => setEdit(l)}>
-                    {t(lang, "Modifier", "تعديل")}
+                  <button type="button" className="btn-ghost" onClick={() => openEdit(l)}>
+                    {t(lang, "Modifier / Prix", "تعديل / أسعار")}
                   </button>
                 </td>
               </tr>
@@ -507,22 +525,56 @@ export function Lieux() {
       </div>
       {edit && (
         <div className="modal-backdrop" onClick={() => setEdit(null)}>
-          <div className="modal" onClick={(e) => e.stopPropagation()}>
-            <h2>{t(lang, "Lieu", "مكان")}</h2>
+          <div
+            className="modal"
+            style={{ width: "min(640px, 100%)", maxHeight: "90vh" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2>
+              {t(lang, "Lieu", "مكان")}
+              {edit.name ? ` — ${edit.name}` : ""}
+            </h2>
             <div className="form-grid">
               <label>
-                {t(lang, "Nom", "الاسم")}
-                <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
-              </label>
-              <label>
-                {t(lang, "Nombre de tables", "عدد الطاولات")}
+                {t(lang, "Nom du lieu", "اسم المكان")}
                 <input
-                  type="number"
-                  min={0}
-                  value={edit.tables}
-                  onChange={(e) => setEdit({ ...edit, tables: Math.max(0, Number(e.target.value) || 0) })}
+                  value={edit.name}
+                  onChange={(e) => setEdit({ ...edit, name: e.target.value })}
+                  placeholder="VIP"
                 />
               </label>
+            </div>
+            <h3 style={{ margin: "1rem 0 0.5rem", color: "var(--gold)", fontSize: "1rem" }}>
+              {t(lang, "Prix pour ce lieu", "أسعار هذا المكان")}
+            </h3>
+            <div className="table-wrap" style={{ maxHeight: 360, overflow: "auto" }}>
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>{t(lang, "Produit", "المنتج")}</th>
+                    <th>{t(lang, "Prix catalogue", "سعر القائمة")}</th>
+                    <th>{t(lang, "Prix ici", "السعر هنا")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.products.map((p) => (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>{money(p.price, data.settings.currency)}</td>
+                      <td>
+                        <input
+                          style={{ width: 110 }}
+                          value={priceDraft[p.id] ?? ""}
+                          placeholder={String(p.price)}
+                          onChange={(e) =>
+                            setPriceDraft((d) => ({ ...d, [p.id]: e.target.value }))
+                          }
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
             <div className="row-actions" style={{ marginTop: "0.8rem" }}>
               <button
@@ -540,7 +592,14 @@ export function Lieux() {
                 className="btn-gold"
                 onClick={() => {
                   if (!edit.name.trim()) return;
-                  const next = { ...edit, name: edit.name.trim() };
+                  const prices: Record<string, number> = {};
+                  for (const p of data.products) {
+                    const raw = (priceDraft[p.id] || "").trim();
+                    if (!raw) continue;
+                    const v = parsePrice(raw);
+                    if (v >= 0) prices[p.id] = v;
+                  }
+                  const next: Location = { id: edit.id, name: edit.name.trim(), prices };
                   const list = data.locations.some((x) => x.id === edit.id)
                     ? data.locations.map((x) => (x.id === edit.id ? next : x))
                     : [...data.locations, next];

@@ -36,7 +36,8 @@ export interface Payment {
 export interface Location {
   id: string;
   name: string;
-  tables: number;
+  /** Prix par produit (id produit → prix) définis par le propriétaire pour ce lieu. */
+  prices: Record<string, number>;
 }
 
 export interface OrderItem {
@@ -51,7 +52,6 @@ export interface Order {
   dateISO: string;
   locationId: string;
   locationName: string;
-  table: number | null;
   serverId: string;
   serverName: string;
   shift: string;
@@ -90,7 +90,6 @@ export interface AppData {
 export interface CartState {
   items: OrderItem[];
   locationId: string;
-  table: number;
   serverId: string;
   serverName: string;
   paymentId: string;

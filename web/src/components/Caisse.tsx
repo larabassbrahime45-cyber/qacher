@@ -44,7 +44,6 @@ export function Caisse() {
     setCart({
       items: o.items.map((i) => ({ ...i })),
       locationId: o.locationId,
-      table: o.table ?? -1,
       serverId: o.serverId,
       serverName: o.serverName,
       paymentId: o.paymentId || defaultPaymentId(),
@@ -66,7 +65,7 @@ export function Caisse() {
     win.document.write(`<!doctype html><html><head><title>Ticket</title>
       <style>body{font-family:monospace;padding:12px} h1{font-size:16px;text-align:center}</style></head>
       <body><h1>${data.settings.restaurant}</h1>
-      <div>${o.locationName}${o.table != null ? " · T" + o.table : ""}</div>
+      <div>${o.locationName}${o.serverName ? " · " + o.serverName : ""}</div>
       <div>${o.serverName} · ${o.status}</div><hr/>${lines}<hr/>
       <strong>Total: ${money(o.total, data.settings.currency)}</strong>
       <script>print()</script></body></html>`);
@@ -107,8 +106,8 @@ export function Caisse() {
             <thead>
               <tr>
                 <th>{t(lang, "Heure", "الوقت")}</th>
-                <th>{t(lang, "Lieu · Table", "المكان · طاولة")}</th>
-                <th>{t(lang, "Serveur", "النادل")}</th>
+                <th>{t(lang, "Lieu", "المكان")}</th>
+                <th>{t(lang, "Employé", "العامل")}</th>
                 <th>{t(lang, "Articles", "أصناف")}</th>
                 <th>{t(lang, "Statut", "الحالة")}</th>
                 <th>{t(lang, "Total", "المجموع")}</th>
@@ -127,10 +126,7 @@ export function Caisse() {
                 return (
                   <tr key={o.id} className={o.status === "cancelled" ? "muted-row" : undefined}>
                     <td>{fmtTime(o.dateISO)}</td>
-                    <td>
-                      {o.locationName}
-                      {o.table != null ? ` · T${o.table}` : ""}
-                    </td>
+                    <td>{o.locationName}</td>
                     <td>{o.serverName}</td>
                     <td>{arts}</td>
                     <td className={`status-${o.status}`}>{statut}</td>
@@ -153,7 +149,7 @@ export function Caisse() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>
               {t(lang, "Actions", "إجراءات")} — {actionOrder.locationName}
-              {actionOrder.table != null ? ` · T${actionOrder.table}` : ""}
+              {actionOrder.serverName ? ` · ${actionOrder.serverName}` : ""}
             </h2>
             <div className="modal-actions">
               {actionOrder.status === "open" && (

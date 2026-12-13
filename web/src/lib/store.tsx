@@ -22,12 +22,28 @@ import { currentShift, newId, nowIso } from "./util";
 const STORAGE_KEY = "adalya-web-data-v1";
 const SESSION_KEY = "adalya-web-session";
 
+function normalizeData(parsed: AppData): AppData {
+  return {
+    ...parsed,
+    locations: (parsed.locations || []).map((l) => ({
+      id: l.id,
+      name: l.name,
+      prices: l.prices && typeof l.prices === "object" ? { ...l.prices } : {},
+    })),
+    orders: (parsed.orders || []).map((o) => {
+      const { table: _table, ...rest } = o as typeof o & { table?: unknown };
+      void _table;
+      return rest;
+    }),
+  };
+}
+
 function loadData(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppData;
-      if (parsed?.users?.length) return parsed;
+      if (parsed?.users?.length) return normalizeData(parsed);
     }
   } catch {
     /* ignore */
@@ -41,7 +57,6 @@ function emptyCart(): CartState {
   return {
     items: [],
     locationId: "",
-    table: -1,
     serverId: "",
     serverName: "",
     paymentId: "",
@@ -204,7 +219,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...prev,
           locationId: loc.id,
           locationName: loc.name,
-          table: cart.table >= 0 ? cart.table : null,
           serverId: cart.serverId,
           serverName: cart.serverName,
           shift,
@@ -222,7 +236,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           dateISO: nowIso(),
           locationId: loc.id,
           locationName: loc.name,
-          table: cart.table >= 0 ? cart.table : null,
           serverId: cart.serverId,
           serverName: cart.serverName,
           shift,
@@ -313,7 +326,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const d = JSON.parse(json);
         if (!d || d._app !== "adalya") return "bad_file";
-        const next: AppData = {
+        const next = normalizeData({
           users: d.users ?? data.users,
           categories: d.categories ?? data.categories,
           products: d.products ?? data.products,
@@ -321,7 +334,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           locations: d.locations ?? data.locations,
           orders: d.orders ?? data.orders,
           settings: { ...data.settings, ...(d.settings ?? {}) },
-        };
+        });
         if (d._lang === "ar" || d._lang === "fr") next.settings.lang = d._lang;
         persist(next);
         return null;

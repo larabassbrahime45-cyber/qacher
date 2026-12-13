@@ -35,8 +35,8 @@ export function Shell() {
           { key: "rapports", label: t(lang, "Rapports", "التقارير") },
           { key: "produits", label: t(lang, "Produits", "المنتجات") },
           { key: "paiements", label: t(lang, "Paiements", "طرق الدفع") },
-          { key: "serveurs", label: t(lang, "Serveurs", "النُّدُل") },
-          { key: "lieux", label: t(lang, "Lieux & Tables", "الأماكن") },
+          { key: "serveurs", label: t(lang, "Employés", "العمّال") },
+          { key: "lieux", label: t(lang, "Lieux & Prix", "الأماكن والأسعار") },
           { key: "parametres", label: t(lang, "Paramètres", "الإعدادات") },
         ]
       : [
@@ -50,8 +50,8 @@ export function Shell() {
     rapports: t(lang, "Rapports", "التقارير"),
     produits: t(lang, "Produits", "المنتجات"),
     paiements: t(lang, "Modes de Paiement", "طرق الدفع"),
-    serveurs: t(lang, "Serveurs", "النُّدُل"),
-    lieux: t(lang, "Lieux & Tables", "الأماكن والطاولات"),
+    serveurs: t(lang, "Employés", "العمّال"),
+    lieux: t(lang, "Lieux & Prix", "الأماكن والأسعار"),
     parametres: t(lang, "Paramètres", "الإعدادات"),
   };
 

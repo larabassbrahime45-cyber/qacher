@@ -80,9 +80,9 @@ export function createSeed(): AppData {
     active: true,
   }));
 
-  const l1: Location = { id: newId(), name: "VIP", tables: 6 };
-  const l2: Location = { id: newId(), name: "Terrasse", tables: 12 };
-  const l3: Location = { id: newId(), name: "Intérieur", tables: 10 };
+  const l1: Location = { id: newId(), name: "VIP", prices: {} };
+  const l2: Location = { id: newId(), name: "Terrasse", prices: {} };
+  const l3: Location = { id: newId(), name: "Intérieur", prices: {} };
   const locations = [l1, l2, l3];
 
   const users: User[] = [

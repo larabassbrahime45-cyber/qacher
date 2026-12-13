@@ -3,6 +3,11 @@ import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import { currentShift, money } from "../lib/util";
 
+function priceFor(productId: string, base: number, locationId: string, prices: Record<string, number> | undefined) {
+  if (locationId && prices && typeof prices[productId] === "number") return prices[productId];
+  return base;
+}
+
 export function OrderPage() {
   const {
     data,
@@ -20,7 +25,6 @@ export function OrderPage() {
   const [placeOpen, setPlaceOpen] = useState(!cart.locationId);
 
   const [selLoc, setSelLoc] = useState(cart.locationId || data.locations[0]?.id || "");
-  const [selTable, setSelTable] = useState(cart.table);
   const [selSrv, setSelSrv] = useState(cart.serverId);
 
   useEffect(() => {
@@ -30,6 +34,8 @@ export function OrderPage() {
   }, [cart.paymentId, defaultPaymentId, setCart]);
 
   const shift = currentShift(data.settings);
+  const loc = data.locations.find((l) => l.id === cart.locationId);
+
   const products = useMemo(
     () =>
       data.products.filter((p) => {
@@ -41,20 +47,20 @@ export function OrderPage() {
   );
 
   const total = cart.items.reduce((s, i) => s + i.price * i.qty, 0);
-  const loc = data.locations.find((l) => l.id === cart.locationId);
 
   function addProduct(productId: string) {
-    if (!cart.locationId) {
+    if (!cart.locationId || !loc) {
       setPlaceOpen(true);
       return;
     }
     const p = data.products.find((x) => x.id === productId);
     if (!p) return;
+    const unit = priceFor(p.id, p.price, loc.id, loc.prices);
     setCart((c) => {
       const items = [...c.items];
       const ex = items.find((i) => i.productId === productId);
       if (ex) ex.qty += 1;
-      else items.push({ productId: p.id, name: p.name, price: p.price, qty: 1 });
+      else items.push({ productId: p.id, name: p.name, price: unit, qty: 1 });
       return { ...c, items };
     });
   }
@@ -66,23 +72,30 @@ export function OrderPage() {
       serverId = servers.length === 1 ? servers[0].id : "";
     }
     if (!serverId) {
-      showToast(
-        t(
-          lang,
-          "Choisissez un serveur pour ce lieu.",
-          "اختر نادلًا لهذا المكان.",
-        ),
-      );
+      showToast(t(lang, "Choisissez un serveur pour ce lieu.", "اختر عاملًا لهذا المكان."));
       return;
     }
     const srv = servers.find((s) => s.id === serverId)!;
-    setCart((c) => ({
-      ...c,
-      locationId: selLoc,
-      table: selTable,
-      serverId: srv.id,
-      serverName: srv.name,
-    }));
+    const nextLoc = data.locations.find((l) => l.id === selLoc);
+    setCart((c) => {
+      const items =
+        c.locationId === selLoc
+          ? c.items
+          : c.items.map((it) => {
+              const base = data.products.find((p) => p.id === it.productId)?.price ?? it.price;
+              return {
+                ...it,
+                price: priceFor(it.productId, base, selLoc, nextLoc?.prices),
+              };
+            });
+      return {
+        ...c,
+        locationId: selLoc,
+        serverId: srv.id,
+        serverName: srv.name,
+        items,
+      };
+    });
     setPlaceOpen(false);
   }
 
@@ -92,8 +105,7 @@ export function OrderPage() {
     else if (err === "no_place") {
       setPlaceOpen(true);
       showToast(t(lang, "Choisissez une place", "اختر مكانًا"));
-    } else if (err === "no_server")
-      showToast(t(lang, "Choisissez un serveur", "اختر نادلًا"));
+    } else if (err === "no_server") showToast(t(lang, "Choisissez un serveur", "اختر عاملًا"));
     else if (err === "no_payment")
       showToast(t(lang, "Choisissez un mode de paiement", "اختر طريقة دفع"));
     else if (!err)
@@ -105,7 +117,6 @@ export function OrderPage() {
   }
 
   const cands = candidateServers(selLoc);
-  const selectedLoc = data.locations.find((l) => l.id === selLoc);
 
   return (
     <div className="order-layout">
@@ -113,11 +124,7 @@ export function OrderPage() {
         <div className="place-bar">
           <strong>
             {loc
-              ? `${loc.name} · ${
-                  cart.table >= 0
-                    ? `${t(lang, "Table", "طاولة")} ${cart.table}`
-                    : t(lang, "Sans table", "بدون طاولة")
-                }${cart.serverName ? ` · ${cart.serverName}` : ""}`
+              ? `${loc.name}${cart.serverName ? ` · ${cart.serverName}` : ""}`
               : t(lang, "Aucune place sélectionnée", "لم يتم اختيار مكان")}
           </strong>
           <button
@@ -125,7 +132,6 @@ export function OrderPage() {
             className="btn-ghost"
             onClick={() => {
               setSelLoc(cart.locationId || data.locations[0]?.id || "");
-              setSelTable(cart.table);
               setSelSrv(cart.serverId);
               setPlaceOpen(true);
             }}
@@ -151,12 +157,15 @@ export function OrderPage() {
           {products.length === 0 ? (
             <div className="empty">{t(lang, "Aucun produit disponible.", "لا توجد منتجات متاحة")}</div>
           ) : (
-            products.map((p) => (
-              <button key={p.id} type="button" className="prod-btn" onClick={() => addProduct(p.id)}>
-                <span>{p.name}</span>
-                <span className="price">{money(p.price, data.settings.currency)}</span>
-              </button>
-            ))
+            products.map((p) => {
+              const display = priceFor(p.id, p.price, loc?.id || "", loc?.prices);
+              return (
+                <button key={p.id} type="button" className="prod-btn" onClick={() => addProduct(p.id)}>
+                  <span>{p.name}</span>
+                  <span className="price">{money(display, data.settings.currency)}</span>
+                </button>
+              );
+            })
           )}
         </div>
       </div>
@@ -273,7 +282,7 @@ export function OrderPage() {
 
       {placeOpen && (
         <div className="modal-backdrop">
-          <div className="modal" style={{ width: "min(560px, 100%)" }}>
+          <div className="modal" style={{ width: "min(520px, 100%)" }}>
             <h2>{t(lang, "Choisir la place", "اختر المكان")}</h2>
             <strong>{t(lang, "Lieu :", "المكان:")}</strong>
             <div className="chip-row">
@@ -291,35 +300,14 @@ export function OrderPage() {
                 </button>
               ))}
             </div>
-            <strong>{t(lang, "Table (optionnel) :", "الطاولة (اختياري):")}</strong>
-            <div className="chip-row">
-              <button
-                type="button"
-                className={`chip ${selTable < 0 ? "btn-active" : "btn-ghost"}`}
-                onClick={() => setSelTable(-1)}
-              >
-                {t(lang, "Sans table", "بدون طاولة")}
-              </button>
-              {selectedLoc &&
-                Array.from({ length: selectedLoc.tables }, (_, i) => i + 1).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    className={`chip ${selTable === n ? "btn-active" : "btn-ghost"}`}
-                    onClick={() => setSelTable(n)}
-                  >
-                    {n}
-                  </button>
-                ))}
-            </div>
-            <strong>{t(lang, "Serveur de cette place :", "نادل هذا المكان:")}</strong>
+            <strong>{t(lang, "Employé de cette place :", "عامل هذا المكان:")}</strong>
             <div className="chip-row">
               {cands.length === 0 ? (
                 <span style={{ color: "var(--muted)" }}>
                   {t(
                     lang,
-                    "Aucun serveur pour ce lieu et ce service (page Serveurs).",
-                    "لا يوجد نادل لهذا المكان في هذا الدوام",
+                    "Aucun employé pour ce lieu et ce service (page Serveurs).",
+                    "لا يوجد عامل لهذا المكان في هذا الدوام — أضفه من صفحة العمّال",
                   )}
                 </span>
               ) : (
