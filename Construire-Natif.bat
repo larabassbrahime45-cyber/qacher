@@ -32,7 +32,7 @@ echo.
 "%CSC%" /nologo /t:winexe /out:Adalya.exe /win32icon:icon.ico /codepage:65001 ^
   /r:System.dll /r:System.Core.dll /r:System.Drawing.dll ^
   /r:System.Windows.Forms.dll /r:System.Xml.dll ^
-  Program.cs MiniJson.cs Models.cs Ui.cs Printing.cs LoginForm.cs MainForm.cs PageOrder.cs PageReports.cs PageAdmin.cs
+  Program.cs MiniJson.cs Models.cs Ui.cs Printing.cs EmailReports.cs LoginForm.cs MainForm.cs PageOrder.cs PageReports.cs PageAdmin.cs
 
 if errorlevel 1 (
   echo.

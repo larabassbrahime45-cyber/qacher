@@ -163,9 +163,8 @@ namespace Adalya
             if (_placeInfo == null) return;
             Location loc = Store.LocationById(_cart.LocationId);
             if (loc == null) { _placeInfo.Text = I18n.T("Aucune place sélectionnée", "لم يتم اختيار مكان"); _placeInfo.ForeColor = Ui.Muted; return; }
-            string tbl = (_cart.Table >= 0) ? (I18n.T("Table", "طاولة") + " " + _cart.Table) : I18n.T("Sans table", "بدون طاولة");
-            string srv = (_cart.ServerName.Length > 0) ? ("   ·  " + I18n.T("Serveur", "النادل") + " : " + _cart.ServerName) : "";
-            _placeInfo.Text = loc.Name + " · " + tbl + srv;
+            string srv = (_cart.ServerName.Length > 0) ? ("   ·  " + I18n.T("Employé", "العامل") + " : " + _cart.ServerName) : "";
+            _placeInfo.Text = loc.Name + srv;
             _placeInfo.ForeColor = Ui.Gold;
         }
 
@@ -191,7 +190,7 @@ namespace Adalya
             {
                 bool active = (c.Id == _activeCat);
                 // catégories BLANCHES (demande utilisateur), active = or
-                Button b = Ui.Btn(c.Name, active ? Ui.Gold : Color.White, Color.Black, 150, 38, 9.5f, true);
+                Button b = Ui.Btn(c.Name, active ? Ui.Gold : Color.White, active ? Ui.Ink : Color.Black, 150, 38, 9.5f, true);
                 string cid = c.Id;
                 b.Click += delegate { _activeCat = cid; RenderCats(); RenderProducts(); };
                 _catFlow.Controls.Add(b);
@@ -213,7 +212,8 @@ namespace Adalya
             }
             foreach (Product p in list)
             {
-                Button b = Ui.Btn(p.Name + Environment.NewLine + Util.Money(p.Price), Ui.Panel, Ui.Txt, 150, 72, 9.5f, false);
+                double pr = Store.PriceAt(p, _cart.LocationId);
+                Button b = Ui.Btn(p.Name + Environment.NewLine + Util.Money(pr), Ui.Panel, Ui.Txt, 150, 72, 9.5f, false);
                 b.ForeColor = Ui.Txt;
                 string pid = p.Id;
                 b.Click += delegate { AddToCart(pid); };
@@ -231,7 +231,7 @@ namespace Adalya
             else
             {
                 OrderItem it = new OrderItem();
-                it.ProductId = p.Id; it.Name = p.Name; it.Price = p.Price; it.Qty = 1;
+                it.ProductId = p.Id; it.Name = p.Name; it.Price = Store.PriceAt(p, _cart.LocationId); it.Qty = 1;
                 _cart.Items.Add(it);
             }
             RenderCart();
@@ -300,7 +300,7 @@ namespace Adalya
             if (_cartTotal != null) _cartTotal.Text = Util.Money(CartTotal());
         }
 
-        // ---------------- choix de la place ----------------
+        // ---------------- choix de la place (lieu + employé, sans tables) ----------------
         void PlaceDialog()
         {
             Form f = new Form();
@@ -309,10 +309,9 @@ namespace Adalya
             f.FormBorderStyle = FormBorderStyle.FixedDialog;
             f.MaximizeBox = false; f.MinimizeBox = false;
             f.StartPosition = FormStartPosition.CenterParent;
-            f.ClientSize = new Size(560, 470);
+            f.ClientSize = new Size(560, 340);
             f.RightToLeft = RightToLeft;
 
-            // lieux du serveur d'abord
             List<Location> mine = Store.Locations;
             if (Store.Session.Role == "serveur" && Store.Session.LocationIds.Count > 0)
             {
@@ -322,7 +321,6 @@ namespace Adalya
             }
 
             string selLoc = string.IsNullOrEmpty(_cart.LocationId) ? (mine.Count > 0 ? mine[0].Id : "") : _cart.LocationId;
-            int selTable = _cart.Table;
             string selSrv = _cart.ServerId;
 
             Label ll = Ui.Lbl(I18n.T("Lieu :", "المكان:"), 10.5f, true, Ui.Txt);
@@ -330,63 +328,32 @@ namespace Adalya
             f.Controls.Add(ll);
 
             FlowLayoutPanel locFlow = new FlowLayoutPanel();
-            locFlow.SetBounds(16, 36, 528, 62);
+            locFlow.SetBounds(16, 36, 528, 70);
             locFlow.BackColor = Ui.Panel;
             f.Controls.Add(locFlow);
 
-            Label lt = Ui.Lbl(I18n.T("Table (optionnel) :", "الطاولة (اختياري):"), 10.5f, true, Ui.Txt);
-            lt.Location = new Point(16, 104);
-            f.Controls.Add(lt);
-
-            FlowLayoutPanel tblFlow = new FlowLayoutPanel();
-            tblFlow.SetBounds(16, 128, 528, 168);
-            tblFlow.AutoScroll = true;
-            tblFlow.BackColor = Ui.Panel;
-            f.Controls.Add(tblFlow);
-
-            Label lsrv = Ui.Lbl(I18n.T("Serveur de cette place :", "نادل هذا المكان:"), 10.5f, true, Ui.Txt);
-            lsrv.Location = new Point(16, 302);
+            Label lsrv = Ui.Lbl(I18n.T("Employé de cette place :", "عامل هذا المكان:"), 10.5f, true, Ui.Txt);
+            lsrv.Location = new Point(16, 120);
             f.Controls.Add(lsrv);
 
             FlowLayoutPanel srvFlow = new FlowLayoutPanel();
-            srvFlow.SetBounds(16, 326, 528, 66);
+            srvFlow.SetBounds(16, 148, 528, 100);
             srvFlow.AutoScroll = true;
             srvFlow.BackColor = Ui.Panel;
             f.Controls.Add(srvFlow);
 
-            Action renderTables = null;
             Action renderLocs = null;
             Action renderSrv = null;
-
-            renderTables = delegate
-            {
-                tblFlow.Controls.Clear();
-                Location loc = Store.Locations.FirstOrDefault(delegate(Location x) { return x.Id == selLoc; });
-                Button none = Ui.Btn(I18n.T("Sans table", "بدون طاولة"), selTable < 0 ? Ui.Gold : Ui.Panel2, selTable < 0 ? Color.Black : Ui.Txt, 118, 52, 9.5f, true);
-                none.Click += delegate { selTable = -1; renderTables(); };
-                tblFlow.Controls.Add(none);
-                if (loc != null)
-                {
-                    for (int t = 1; t <= loc.Tables; t++)
-                    {
-                        int tt = t;
-                        Button b = Ui.Btn(t.ToString(), selTable == t ? Ui.Gold : Ui.Panel2, selTable == t ? Color.Black : Ui.Txt, 58, 52, 12f, true);
-                        b.Click += delegate { selTable = tt; renderTables(); };
-                        tblFlow.Controls.Add(b);
-                    }
-                }
-            };
 
             renderSrv = delegate
             {
                 srvFlow.Controls.Clear();
                 List<User> cands = CandidateServers(selLoc);
-                // si le serveur choisi n'est plus candidat -> reset ; un seul candidat -> auto
                 bool still = cands.Any(delegate(User u) { return u.Id == selSrv; });
                 if (!still) selSrv = (cands.Count == 1) ? cands[0].Id : "";
                 if (cands.Count == 0)
                 {
-                    Label none = Ui.Lbl(I18n.T("Aucun serveur pour ce lieu et ce service (page Serveurs).", "لا يوجد نادل لهذا المكان في هذا الدوام"), 9.5f, false, Ui.Muted);
+                    Label none = Ui.Lbl(I18n.T("Aucun employé pour ce lieu et ce service (page Employés).", "لا يوجد عامل لهذا المكان في هذا الدوام"), 9.5f, false, Ui.Muted);
                     srvFlow.Controls.Add(none);
                     return;
                 }
@@ -394,7 +361,7 @@ namespace Adalya
                 {
                     string uid = u.Id;
                     bool act = (uid == selSrv);
-                    Button b = Ui.Btn(u.Name, act ? Ui.Gold : Ui.Panel2, act ? Color.Black : Ui.Txt, 126, 54, 9.5f, true);
+                    Button b = Ui.Btn(u.Name, act ? Ui.Gold : Ui.Panel2, act ? Ui.Ink : Ui.Txt, 140, 54, 9.5f, true);
                     b.Click += delegate { selSrv = uid; renderSrv(); };
                     srvFlow.Controls.Add(b);
                 }
@@ -407,32 +374,41 @@ namespace Adalya
                 {
                     string lid = l.Id;
                     bool act = (lid == selLoc);
-                    Button b = Ui.Btn(l.Name, act ? Ui.Gold : Ui.Panel2, act ? Color.Black : Ui.Txt, 122, 50, 10f, true);
-                    b.Click += delegate { selLoc = lid; selTable = -1; renderLocs(); renderTables(); renderSrv(); };
+                    Button b = Ui.Btn(l.Name, act ? Ui.Gold : Ui.Panel2, act ? Ui.Ink : Ui.Txt, 122, 50, 10f, true);
+                    b.Click += delegate { selLoc = lid; renderLocs(); renderSrv(); };
                     locFlow.Controls.Add(b);
                 }
             };
 
-            renderLocs(); renderTables(); renderSrv();
+            renderLocs(); renderSrv();
 
             Button cancel = Ui.Ghost(I18n.T("Annuler", "إلغاء"), 150, 52);
-            cancel.Location = new Point(16, 404);
+            cancel.Location = new Point(16, 270);
             cancel.Click += delegate { f.Close(); };
             f.Controls.Add(cancel);
 
             Button ok = Ui.Gold1(I18n.T("Confirmer", "تأكيد"), 200, 52);
-            ok.Location = new Point(344, 404);
+            ok.Location = new Point(344, 270);
             ok.Click += delegate
             {
                 if (string.IsNullOrEmpty(selLoc)) { MessageBox.Show(f, I18n.T("Choisissez un lieu", "اختر المكان"), "Adalya"); return; }
                 List<User> cands = CandidateServers(selLoc);
                 if (cands.Count > 0 && string.IsNullOrEmpty(selSrv))
-                { MessageBox.Show(f, I18n.T("Choisissez le serveur de cette place", "اختر النادل"), "Adalya"); return; }
+                { MessageBox.Show(f, I18n.T("Choisissez l'employé de cette place", "اختر العامل"), "Adalya"); return; }
+                bool placeChanged = (_cart.LocationId != selLoc);
                 _cart.LocationId = selLoc;
-                _cart.Table = selTable;
+                _cart.Table = -1;
                 User srv = Store.UserById(selSrv);
                 _cart.ServerId = (srv != null) ? srv.Id : "";
                 _cart.ServerName = (srv != null) ? srv.Name : "";
+                if (placeChanged)
+                {
+                    foreach (OrderItem it in _cart.Items)
+                    {
+                        Product pr = Store.ProductById(it.ProductId);
+                        if (pr != null) it.Price = Store.PriceAt(pr, selLoc);
+                    }
+                }
                 f.Close();
             };
             f.Controls.Add(ok);
@@ -470,7 +446,7 @@ namespace Adalya
                 }
                 ord.LocationId = _cart.LocationId;
                 if (loc != null) ord.LocationName = loc.Name;   // garder l'ancien nom si lieu supprimé
-                ord.Table = _cart.Table;
+                ord.Table = -1;
                 if (_cart.ServerName.Length > 0) { ord.ServerId = _cart.ServerId; ord.ServerName = _cart.ServerName; }
                 ord.Items = new List<OrderItem>();
                 foreach (OrderItem i in _cart.Items)
@@ -495,7 +471,7 @@ namespace Adalya
             o.DateIso = nowIso;
             o.LocationId = _cart.LocationId;
             o.LocationName = (loc != null) ? loc.Name : "";
-            o.Table = _cart.Table;
+            o.Table = -1;
             // le serveur vient du choix de la place ; à défaut, le compte connecté (caissier)
             o.ServerId = (_cart.ServerName.Length > 0) ? _cart.ServerId : Store.Session.Id;
             o.ServerName = (_cart.ServerName.Length > 0) ? _cart.ServerName : Store.Session.Name;

@@ -43,7 +43,7 @@ namespace Adalya
 
         public MainForm()
         {
-            Text = "Adalya — Système de Caisse";
+            Text = "Adalya 2 — Système de Caisse";
             BackColor = Ui.Bg;
             StartPosition = FormStartPosition.CenterScreen;
             WindowState = FormWindowState.Maximized;
@@ -162,8 +162,8 @@ namespace Adalya
                 items.Add(new string[] { "rapports", I18n.T("Rapports", "التقارير") });
                 items.Add(new string[] { "produits", I18n.T("Produits", "المنتجات") });
                 items.Add(new string[] { "paiements", I18n.T("Paiements", "طرق الدفع") });
-                items.Add(new string[] { "serveurs", I18n.T("Serveurs", "النُّدُل") });
-                items.Add(new string[] { "lieux", I18n.T("Lieux & Tables", "الأماكن") });
+                items.Add(new string[] { "serveurs", I18n.T("Employés", "العمّال") });
+                items.Add(new string[] { "lieux", I18n.T("Lieux & Prix", "الأماكن والأسعار") });
                 items.Add(new string[] { "parametres", I18n.T("Paramètres", "الإعدادات") });
             }
             else
@@ -177,7 +177,7 @@ namespace Adalya
             foreach (string[] it in items)
             {
                 string key = it[0];
-                Button b = Ui.Btn(it[1], (_page == key) ? Ui.Gold : Ui.Panel, (_page == key) ? Color.Black : Ui.Txt, 174, 44, 10.5f, _page == key);
+                Button b = Ui.Btn(it[1], (_page == key) ? Ui.Gold : Ui.Panel, (_page == key) ? Ui.Ink : Ui.Txt, 174, 44, 10.5f, _page == key);
                 b.Location = new Point(8, y);
                 b.TextAlign = ContentAlignment.MiddleLeft;
                 b.Tag = key;
@@ -233,8 +233,8 @@ namespace Adalya
             else if (page == "rapports") { _title.Text = I18n.T("Rapports", "التقارير"); BuildReports(); }
             else if (page == "produits") { _title.Text = I18n.T("Produits", "المنتجات"); BuildProduits(); }
             else if (page == "paiements") { _title.Text = I18n.T("Modes de Paiement", "طرق الدفع"); BuildPaiements(); }
-            else if (page == "serveurs") { _title.Text = I18n.T("Serveurs", "النُّدُل"); BuildServeurs(); }
-            else if (page == "lieux") { _title.Text = I18n.T("Lieux & Tables", "الأماكن والطاولات"); BuildLieux(); }
+            else if (page == "serveurs") { _title.Text = I18n.T("Employés", "العمّال"); BuildServeurs(); }
+            else if (page == "lieux") { _title.Text = I18n.T("Lieux & Prix", "الأماكن والأسعار"); BuildLieux(); }
             else if (page == "parametres") { _title.Text = I18n.T("Paramètres", "الإعدادات"); BuildParametres(); }
         }
 
@@ -287,59 +287,126 @@ namespace Adalya
             foreach (KeyValuePair<string, double> kv in byPay)
                 stats.Controls.Add(StatBox(Util.Money(kv.Value), kv.Key));
 
-            DataGridView g = new DataGridView();
-            Ui.StyleGrid(g);
-            g.Dock = DockStyle.Fill;
-
-            g.Columns.Add("h", I18n.T("Heure", "الوقت"));
-            g.Columns.Add("p", I18n.T("Lieu · Table", "المكان · طاولة"));
-            g.Columns.Add("s", I18n.T("Serveur", "النادل"));
-            g.Columns.Add("n", I18n.T("Articles", "أصناف"));
-            g.Columns.Add("st", I18n.T("Statut", "الحالة"));
-            g.Columns.Add("t", I18n.T("Total", "المجموع"));
-            DataGridViewButtonColumn act = new DataGridViewButtonColumn();
-            act.HeaderText = "";
-            act.Text = I18n.T("Actions", "إجراءات");
-            act.UseColumnTextForButtonValue = true;
-            act.FlatStyle = FlatStyle.Flat;
-            g.Columns.Add(act);
-            g.Columns["h"].FillWeight = 40;
-            g.Columns["t"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-
+            // Cartes par employé (nom + commandes)
+            Dictionary<string, List<Order>> bySrv = new Dictionary<string, List<Order>>();
+            Dictionary<string, string> srvNames = new Dictionary<string, string>();
+            foreach (User u in Store.Users)
+            {
+                if (u.Role != "serveur") continue;
+                bySrv[u.Id] = new List<Order>();
+                srvNames[u.Id] = u.Name;
+            }
             foreach (Order o in orders)
             {
-                string place = o.LocationName + (o.Table >= 0 ? " · T" + o.Table : "");
-                string statut = (o.Status == "paid") ? (I18n.T("Payé", "مدفوع") + " · " + o.PaymentName)
-                              : (o.Status == "cancelled") ? I18n.T("Annulée", "ملغى")
-                              : I18n.T("En attente", "قيد الانتظار");
-                int arts = o.Items.Sum(delegate(OrderItem i) { return i.Qty; });
-                int r = g.Rows.Add(Util.FmtTime(o.DateIso), place, o.ServerName, arts, statut, Util.Money(o.Total), "");
-                g.Rows[r].Tag = o.Id;
-                DataGridViewCell stCell = g.Rows[r].Cells["st"];
-                if (o.Status == "paid") stCell.Style.ForeColor = Ui.Green;
-                else if (o.Status == "cancelled") { stCell.Style.ForeColor = Ui.Red; g.Rows[r].DefaultCellStyle.ForeColor = Ui.Muted; }
-                else stCell.Style.ForeColor = Ui.Gold;
+                if (o.Status == "cancelled") continue;
+                string key = string.IsNullOrEmpty(o.ServerId) ? ("name:" + o.ServerName) : o.ServerId;
+                if (!bySrv.ContainsKey(key))
+                {
+                    bySrv[key] = new List<Order>();
+                    srvNames[key] = string.IsNullOrEmpty(o.ServerName) ? I18n.T("Sans employé", "بدون عامل") : o.ServerName;
+                }
+                bySrv[key].Add(o);
             }
 
-            g.CellContentClick += delegate(object s, DataGridViewCellEventArgs e)
-            {
-                if (e.RowIndex < 0) return;
-                if (g.Columns[e.ColumnIndex] is DataGridViewButtonColumn)
-                {
-                    string id = (string)g.Rows[e.RowIndex].Tag;
-                    Order o = Store.OrderById(id);
-                    if (o != null) ShowOrderActions(o, admin);
-                }
-            };
+            FlowLayoutPanel grid = new FlowLayoutPanel();
+            grid.Dock = DockStyle.Fill;
+            grid.AutoScroll = true;
+            grid.BackColor = Ui.Bg;
+            grid.Padding = new Padding(4);
 
-            if (orders.Count == 0)
+            List<string> keys = new List<string>(bySrv.Keys);
+            keys.Sort(delegate(string a, string b)
             {
-                Label empty = Ui.Lbl(I18n.T("Aucune commande aujourd'hui.", "لا توجد طلبات اليوم"), 11f, false, Ui.Muted);
+                string na = srvNames.ContainsKey(a) ? srvNames[a] : a;
+                string nb = srvNames.ContainsKey(b) ? srvNames[b] : b;
+                return string.Compare(na, nb, StringComparison.CurrentCultureIgnoreCase);
+            });
+
+            if (keys.Count == 0)
+            {
+                Label empty = Ui.Lbl(I18n.T("Aucun employé. Ajoutez-en dans Employés.", "لا يوجد عمّال — أضفهم من صفحة العمّال"), 11f, false, Ui.Muted);
                 empty.Dock = DockStyle.Fill;
                 empty.TextAlign = ContentAlignment.MiddleCenter;
                 _content.Controls.Add(empty);
             }
-            else _content.Controls.Add(g);
+            else
+            {
+                foreach (string key in keys)
+                {
+                    List<Order> list = bySrv[key];
+                    string name = srvNames[key];
+                    List<Order> pending = list.Where(delegate(Order o) { return o.Status == "open"; }).ToList();
+                    double pendTot = pending.Sum(delegate(Order o) { return o.Total; });
+
+                    Panel card = new Panel();
+                    card.Size = new Size(280, 280);
+                    card.BackColor = Ui.Panel;
+                    card.Margin = new Padding(6);
+                    card.Padding = new Padding(0);
+
+                    Panel head = new Panel();
+                    head.Dock = DockStyle.Top;
+                    head.Height = 56;
+                    head.BackColor = Ui.Panel2;
+                    Label hn = Ui.Lbl(name, 12f, true, Ui.Gold);
+                    hn.Location = new Point(10, 6);
+                    head.Controls.Add(hn);
+                    string sub = list.Count + " " + I18n.T("commandes", "طلبات");
+                    if (pending.Count > 0) sub += "  ·  " + I18n.T("en attente", "قيد الانتظار") + ": " + Util.Money(pendTot);
+                    Label hs = Ui.Lbl(sub, 8.5f, false, Ui.Muted);
+                    hs.Location = new Point(10, 30);
+                    head.Controls.Add(hs);
+                    card.Controls.Add(head);
+
+                    FlowLayoutPanel body = new FlowLayoutPanel();
+                    body.Dock = DockStyle.Fill;
+                    body.AutoScroll = true;
+                    body.BackColor = Ui.Panel;
+                    body.Padding = new Padding(6);
+                    body.FlowDirection = FlowDirection.TopDown;
+                    body.WrapContents = false;
+
+                    if (list.Count == 0)
+                    {
+                        Label z = Ui.Lbl(I18n.T("Aucune commande pour cet employé.", "لا طلبات لهذا العامل"), 9f, false, Ui.Muted);
+                        body.Controls.Add(z);
+                    }
+                    else
+                    {
+                        foreach (Order o in list)
+                        {
+                            Order ord = o;
+                            Panel row = new Panel();
+                            row.Size = new Size(250, 78);
+                            row.BackColor = Ui.Bg;
+                            row.Margin = new Padding(0, 0, 0, 6);
+                            int arts = ord.Items.Sum(delegate(OrderItem i) { return i.Qty; });
+                            string statut = (ord.Status == "paid")
+                                ? (I18n.T("Payé", "مدفوع") + " · " + ord.PaymentName)
+                                : I18n.T("En attente", "قيد الانتظار");
+                            Label t1 = Ui.Lbl(Util.FmtTime(ord.DateIso) + " · " + ord.LocationName, 9f, false, Ui.Txt);
+                            t1.Location = new Point(6, 4);
+                            row.Controls.Add(t1);
+                            Label t2 = Ui.Lbl(Util.Money(ord.Total), 10f, true, Ui.Gold);
+                            t2.Location = new Point(160, 4);
+                            row.Controls.Add(t2);
+                            Label t3 = Ui.Lbl(arts + " " + I18n.T("articles", "أصناف") + " · " + statut, 8.5f, false,
+                                ord.Status == "paid" ? Ui.Green : Ui.Gold);
+                            t3.Location = new Point(6, 24);
+                            row.Controls.Add(t3);
+                            Button act = Ui.Ghost(I18n.T("Actions", "إجراءات"), 230, 28);
+                            act.Location = new Point(6, 44);
+                            act.Click += delegate { ShowOrderActions(ord, admin); };
+                            row.Controls.Add(act);
+                            body.Controls.Add(row);
+                        }
+                    }
+                    card.Controls.Add(body);
+                    card.Controls.SetChildIndex(body, 0);
+                    grid.Controls.Add(card);
+                }
+                _content.Controls.Add(grid);
+            }
             _content.Controls.Add(stats);
         }
 
@@ -347,7 +414,7 @@ namespace Adalya
         void ShowOrderActions(Order o, bool admin)
         {
             Form f = new Form();
-            f.Text = I18n.T("Actions", "إجراءات") + " — " + o.LocationName + (o.Table >= 0 ? " · T" + o.Table : "");
+            f.Text = I18n.T("Actions", "إجراءات") + " — " + o.LocationName + (string.IsNullOrEmpty(o.ServerName) ? "" : (" · " + o.ServerName));
             f.BackColor = Ui.Panel;
             f.FormBorderStyle = FormBorderStyle.FixedDialog;
             f.MaximizeBox = false; f.MinimizeBox = false;
@@ -477,7 +544,7 @@ namespace Adalya
         void ViewOrder(Order o)
         {
             Form f = new Form();
-            f.Text = I18n.T("Commande", "طلب") + " — " + o.LocationName + (o.Table >= 0 ? " · T" + o.Table : "");
+            f.Text = I18n.T("Commande", "طلب") + " — " + o.LocationName + (string.IsNullOrEmpty(o.ServerName) ? "" : (" · " + o.ServerName));
             f.BackColor = Ui.Panel;
             f.FormBorderStyle = FormBorderStyle.FixedDialog;
             f.MaximizeBox = false; f.MinimizeBox = false;

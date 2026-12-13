@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -487,7 +488,7 @@ namespace Adalya
         }
 
         // =====================================================
-        //  LIEUX & TABLES
+        //  LIEUX & PRIX
         // =====================================================
         void BuildLieux()
         {
@@ -502,10 +503,10 @@ namespace Adalya
             Ui.StyleGrid(g);
             g.Dock = DockStyle.Fill;
             g.Columns.Add("n", I18n.T("Nom", "الاسم"));
-            g.Columns.Add("t", I18n.T("Tables", "طاولات"));
-            g.Columns.Add("s", I18n.T("Serveurs", "النُّدُل"));
+            g.Columns.Add("t", I18n.T("Prix personnalisés", "أسعار مخصصة"));
+            g.Columns.Add("s", I18n.T("Employés", "العمّال"));
             DataGridViewButtonColumn e1 = new DataGridViewButtonColumn();
-            e1.Text = I18n.T("Modifier", "تعديل"); e1.UseColumnTextForButtonValue = true; e1.FlatStyle = FlatStyle.Flat;
+            e1.Text = I18n.T("Modifier / Prix", "تعديل / أسعار"); e1.UseColumnTextForButtonValue = true; e1.FlatStyle = FlatStyle.Flat;
             g.Columns.Add(e1);
             DataGridViewButtonColumn e2 = new DataGridViewButtonColumn();
             e2.Text = I18n.T("Suppr", "حذف"); e2.UseColumnTextForButtonValue = true; e2.FlatStyle = FlatStyle.Flat;
@@ -516,7 +517,8 @@ namespace Adalya
                 List<string> srv = new List<string>();
                 foreach (User u in Store.Users)
                     if (u.Role == "serveur" && u.LocationIds.Contains(l.Id)) srv.Add(u.Name);
-                int r = g.Rows.Add(l.Name, l.Tables, string.Join(", ", srv.ToArray()), "", "");
+                int nPrices = (l.Prices == null) ? 0 : l.Prices.Count;
+                int r = g.Rows.Add(l.Name, nPrices, string.Join(", ", srv.ToArray()), "", "");
                 g.Rows[r].Tag = l.Id;
             }
             g.CellContentClick += delegate(object s, DataGridViewCellEventArgs e)
@@ -541,19 +543,52 @@ namespace Adalya
         void EditLocationDialog(Location l)
         {
             bool isNew = (l == null);
-            Form f = MkDialog(isNew ? I18n.T("Nouveau lieu", "مكان جديد") : I18n.T("Modifier lieu", "تعديل مكان"), 400, 250);
+            Form f = MkDialog(isNew ? I18n.T("Nouveau lieu", "مكان جديد") : I18n.T("Modifier lieu / prix", "تعديل مكان / أسعار"), 520, 520);
             TextBox tName = AddTextRow(f, I18n.T("Nom du lieu", "اسم المكان"), isNew ? "" : l.Name, 12, true);
-            TextBox tTables = AddNumRow(f, I18n.T("Nombre de tables", "عدد الطاولات"), isNew ? "8" : l.Tables.ToString(), 74, false);
+
+            Label tip = Ui.Lbl(I18n.T("Prix pour ce lieu (vide = prix catalogue)", "أسعار هذا المكان (فارغ = سعر القائمة)"), 9f, false, Ui.Muted);
+            tip.Location = new Point(16, 74);
+            f.Controls.Add(tip);
+
+            Panel scroll = new Panel();
+            scroll.SetBounds(16, 96, f.ClientSize.Width - 32, 340);
+            scroll.AutoScroll = true;
+            scroll.BackColor = Ui.Bg;
+            f.Controls.Add(scroll);
+
+            Dictionary<string, TextBox> boxes = new Dictionary<string, TextBox>();
+            int y = 4;
+            foreach (Product p in Store.Products)
+            {
+                Label pn = Ui.Lbl(p.Name + " (" + Util.Money(p.Price) + ")", 9f, false, Ui.Txt);
+                pn.Location = new Point(4, y + 6);
+                scroll.Controls.Add(pn);
+                string cur = "";
+                if (!isNew && l.Prices != null && l.Prices.ContainsKey(p.Id))
+                    cur = l.Prices[p.Id].ToString(CultureInfo.InvariantCulture);
+                TextBox tb = Ui.Tb(cur, 100, 10f);
+                tb.Location = new Point(300, y);
+                scroll.Controls.Add(tb);
+                boxes[p.Id] = tb;
+                y += 36;
+            }
+
             AddDialogButtons(f, delegate
             {
                 string name = tName.Text.Trim();
                 if (name.Length == 0) { MessageBox.Show(f, I18n.T("Nom requis", "الاسم مطلوب"), "Adalya"); return; }
-                int nb;
-                if (!int.TryParse(tTables.Text.Trim(), out nb) || nb < 1 || nb > 99)
-                { MessageBox.Show(f, I18n.T("Nombre de tables invalide", "عدد غير صالح"), "Adalya"); return; }
                 Location target = isNew ? new Location() : l;
-                if (isNew) { target.Id = Util.NewId(); Store.Locations.Add(target); }
-                target.Name = name; target.Tables = nb;
+                if (isNew) { target.Id = Util.NewId(); target.Prices = new Dictionary<string, double>(); Store.Locations.Add(target); }
+                if (target.Prices == null) target.Prices = new Dictionary<string, double>();
+                target.Name = name;
+                target.Prices.Clear();
+                foreach (KeyValuePair<string, TextBox> kv in boxes)
+                {
+                    string raw = kv.Value.Text.Trim();
+                    if (raw.Length == 0) continue;
+                    double pr = Util.ParsePrice(raw);
+                    if (pr >= 0) target.Prices[kv.Key] = pr;
+                }
                 Store.Save(); f.Close(); Go("lieux");
             });
             f.ShowDialog(this);
@@ -713,6 +748,102 @@ namespace Adalya
             scroll.Controls.Add(prNote);
             y += 34;
 
+            // --- e-mail / SMTP ---
+            y = SectionTitle(scroll, I18n.T("E-mail des rapports", "بريد التقارير"), y);
+            CheckBox chkMail = new CheckBox();
+            chkMail.Text = I18n.T("Activer l'envoi par e-mail", "تفعيل الإرسال بالبريد");
+            chkMail.AutoSize = true;
+            chkMail.ForeColor = Ui.Txt;
+            chkMail.BackColor = Ui.Bg;
+            chkMail.Checked = Store.Cfg.EmailEnabled;
+            chkMail.Location = new Point(12, y + 2);
+            scroll.Controls.Add(chkMail);
+            CheckBox chkAuto = new CheckBox();
+            chkAuto.Text = I18n.T("Envoyer automatiquement à la clôture", "إرسال تلقائي عند الإقفال");
+            chkAuto.AutoSize = true;
+            chkAuto.ForeColor = Ui.Txt;
+            chkAuto.BackColor = Ui.Bg;
+            chkAuto.Checked = Store.Cfg.EmailAutoClose;
+            chkAuto.Location = new Point(280, y + 2);
+            scroll.Controls.Add(chkAuto);
+            y += 36;
+
+            Label emTo = Ui.Lbl(I18n.T("Destinataire(s) :", "المستلم(ون):"), 9.5f, false, Ui.Muted); emTo.Location = new Point(12, y + 4); scroll.Controls.Add(emTo);
+            TextBox tMailTo = Ui.Tb(Store.Cfg.EmailTo, 420, 11f); tMailTo.Location = new Point(150, y); scroll.Controls.Add(tMailTo);
+            y += 40;
+            Label emFrom = Ui.Lbl(I18n.T("Expéditeur :", "المرسل:"), 9.5f, false, Ui.Muted); emFrom.Location = new Point(12, y + 4); scroll.Controls.Add(emFrom);
+            TextBox tMailFrom = Ui.Tb(Store.Cfg.EmailFrom, 420, 11f); tMailFrom.Location = new Point(150, y); scroll.Controls.Add(tMailFrom);
+            y += 40;
+            Label emHost = Ui.Lbl(I18n.T("Serveur SMTP :", "خادم SMTP:"), 9.5f, false, Ui.Muted); emHost.Location = new Point(12, y + 4); scroll.Controls.Add(emHost);
+            TextBox tSmtpHost = Ui.Tb(Store.Cfg.SmtpHost, 220, 11f); tSmtpHost.Location = new Point(150, y); scroll.Controls.Add(tSmtpHost);
+            Label emPort = Ui.Lbl(I18n.T("Port :", "المنفذ:"), 9.5f, false, Ui.Muted); emPort.Location = new Point(390, y + 4); scroll.Controls.Add(emPort);
+            TextBox tSmtpPort = Ui.Tb(Store.Cfg.SmtpPort.ToString(CultureInfo.InvariantCulture), 70, 11f); tSmtpPort.Location = new Point(450, y); scroll.Controls.Add(tSmtpPort);
+            CheckBox chkSsl = new CheckBox();
+            chkSsl.Text = "SSL/TLS";
+            chkSsl.AutoSize = true;
+            chkSsl.ForeColor = Ui.Txt;
+            chkSsl.BackColor = Ui.Bg;
+            chkSsl.Checked = Store.Cfg.SmtpSsl;
+            chkSsl.Location = new Point(540, y + 2);
+            scroll.Controls.Add(chkSsl);
+            y += 40;
+            Label emUser = Ui.Lbl(I18n.T("Utilisateur :", "المستخدم:"), 9.5f, false, Ui.Muted); emUser.Location = new Point(12, y + 4); scroll.Controls.Add(emUser);
+            TextBox tSmtpUser = Ui.Tb(Store.Cfg.SmtpUser, 220, 11f); tSmtpUser.Location = new Point(150, y); scroll.Controls.Add(tSmtpUser);
+            Label emPass = Ui.Lbl(I18n.T("Mot de passe :", "كلمة المرور:"), 9.5f, false, Ui.Muted); emPass.Location = new Point(390, y + 4); scroll.Controls.Add(emPass);
+            TextBox tSmtpPass = Ui.Tb(Store.Cfg.SmtpPass, 160, 11f); tSmtpPass.Location = new Point(500, y); tSmtpPass.UseSystemPasswordChar = true; scroll.Controls.Add(tSmtpPass);
+            y += 44;
+
+            Button bMailSave = Ui.Gold1(I18n.T("Enregistrer e-mail", "حفظ البريد"), 180, 40);
+            bMailSave.Location = new Point(12, y);
+            bMailSave.Click += delegate
+            {
+                Store.Cfg.EmailEnabled = chkMail.Checked;
+                Store.Cfg.EmailAutoClose = chkAuto.Checked;
+                Store.Cfg.EmailTo = tMailTo.Text.Trim();
+                Store.Cfg.EmailFrom = tMailFrom.Text.Trim();
+                Store.Cfg.SmtpHost = tSmtpHost.Text.Trim();
+                int port;
+                if (!int.TryParse(tSmtpPort.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out port) || port <= 0) port = 587;
+                Store.Cfg.SmtpPort = port;
+                Store.Cfg.SmtpSsl = chkSsl.Checked;
+                Store.Cfg.SmtpUser = tSmtpUser.Text.Trim();
+                Store.Cfg.SmtpPass = tSmtpPass.Text;
+                Store.Save();
+                Toast(I18n.T("E-mail enregistré", "تم حفظ البريد"));
+            };
+            scroll.Controls.Add(bMailSave);
+
+            Button bMailTest = Ui.Ghost(I18n.T("Tester l'envoi", "اختبار الإرسال"), 160, 40);
+            bMailTest.Location = new Point(204, y);
+            bMailTest.Click += delegate
+            {
+                // sauver d'abord les champs affichés
+                Store.Cfg.EmailEnabled = true;
+                chkMail.Checked = true;
+                Store.Cfg.EmailAutoClose = chkAuto.Checked;
+                Store.Cfg.EmailTo = tMailTo.Text.Trim();
+                Store.Cfg.EmailFrom = tMailFrom.Text.Trim();
+                Store.Cfg.SmtpHost = tSmtpHost.Text.Trim();
+                int portT;
+                if (!int.TryParse(tSmtpPort.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out portT) || portT <= 0) portT = 587;
+                Store.Cfg.SmtpPort = portT;
+                Store.Cfg.SmtpSsl = chkSsl.Checked;
+                Store.Cfg.SmtpUser = tSmtpUser.Text.Trim();
+                Store.Cfg.SmtpPass = tSmtpPass.Text;
+                Store.Save();
+                string err;
+                bool ok = EmailReports.SendDailyReport(Util.TodayKey(), out err);
+                if (ok) Toast(I18n.T("E-mail envoyé", "تم إرسال البريد"));
+                else MessageBox.Show(this, err, "Adalya");
+            };
+            scroll.Controls.Add(bMailTest);
+            y += 52;
+
+            Label mailHint = Ui.Lbl(I18n.T("Gmail : créez un « mot de passe d'application » (compte Google → Sécurité) et collez-le ici — pas le mot de passe normal.", "Gmail: أنشئ «كلمة مرور تطبيق» من حساب Google ← الأمان والصقها هنا — وليس كلمة المرور العادية."), 8.5f, false, Ui.Muted);
+            mailHint.Location = new Point(12, y);
+            scroll.Controls.Add(mailHint);
+            y += 34;
+
             // --- données ---
             y = SectionTitle(scroll, I18n.T("Données & Sauvegarde", "البيانات والنسخ"), y);
             Button bBackup = Ui.Ghost(I18n.T("Sauvegarde complète", "نسخة كاملة"), 190, 44);
@@ -756,9 +887,18 @@ namespace Adalya
             {
                 if (!Ask(I18n.T("Clôturer", "إقفال"), I18n.T("Supprimer les commandes d'aujourd'hui ? Exportez le rapport avant.", "حذف طلبات اليوم؟"))) return;
                 string today = Util.TodayKey();
+                string mailNote = "";
+                if (Store.Cfg.EmailEnabled && Store.Cfg.EmailAutoClose && EmailReports.IsConfigured())
+                {
+                    string errMail;
+                    if (EmailReports.SendDailyReport(today, out errMail))
+                        mailNote = " — " + I18n.T("rapport envoyé par e-mail", "تم إرسال التقرير بالبريد");
+                    else
+                        mailNote = " — " + I18n.T("e-mail non envoyé : ", "لم يُرسل البريد: ") + errMail;
+                }
                 Store.Orders.RemoveAll(delegate(Order o) { return Util.DayKeyOf(o.DateIso) == today; });
                 Store.Save();
-                Toast(I18n.T("Journée clôturée", "تم إقفال اليوم"));
+                Toast(I18n.T("Journée clôturée", "تم إقفال اليوم") + mailNote);
                 Go("parametres");
             };
             scroll.Controls.Add(bClose);

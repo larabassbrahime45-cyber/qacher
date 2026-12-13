@@ -39,7 +39,13 @@ namespace Adalya
 
     public class Payment { public string Id = ""; public string Name = ""; public bool Active = true; }
 
-    public class Location { public string Id = ""; public string Name = ""; public int Tables = 8; }
+    public class Location
+    {
+        public string Id = "";
+        public string Name = "";
+        /// <summary>Prix par produit (id → prix) définis par le propriétaire pour ce lieu.</summary>
+        public Dictionary<string, double> Prices = new Dictionary<string, double>();
+    }
 
     public class OrderItem
     {
@@ -80,6 +86,17 @@ namespace Adalya
         public string Lang = "fr";
         public int CopiesBon = 1;    // nb de tickets imprimés pour le bon de commande (1 ou 2)
         public int CopiesRecu = 1;   // nb de tickets imprimés pour le reçu (1 ou 2)
+
+        // E-mail / SMTP — envoi des rapports (manuel + auto à la clôture)
+        public bool EmailEnabled = false;
+        public bool EmailAutoClose = true;   // envoyer automatiquement à la clôture du jour
+        public string EmailTo = "larabass.brahime.45@gmail.com";
+        public string EmailFrom = "larabass.brahime.45@gmail.com";
+        public string SmtpHost = "smtp.gmail.com";
+        public int SmtpPort = 587;
+        public bool SmtpSsl = true;
+        public string SmtpUser = "larabass.brahime.45@gmail.com";
+        public string SmtpPass = "";
     }
 
     // ---------------- Traduction ----------------
@@ -209,7 +226,8 @@ namespace Adalya
 
         public static void Init()
         {
-            // dossier "data" à côté de l'exe si possible, sinon %AppData%\AdalyaNatif
+            // dossier "data" à côté de l'exe (ex. C:\Adalya2\data) — séparé de l'ancienne app.
+            // Fallback : %AppData%\AdalyaNatif2 (pas AdalyaNatif, pour ne pas mélanger les données).
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string local = Path.Combine(exeDir, "data");
             try
@@ -222,7 +240,7 @@ namespace Adalya
             }
             catch
             {
-                string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdalyaNatif");
+                string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdalyaNatif2");
                 if (!Directory.Exists(app)) Directory.CreateDirectory(app);
                 DataDir = app;
             }
@@ -415,7 +433,20 @@ namespace Adalya
                 Location l = new Location();
                 l.Id = GS(d, "id", Util.NewId());
                 l.Name = GS(d, "name", "");
-                l.Tables = GInt(d, "tables", 8);
+                l.Prices = new Dictionary<string, double>();
+                object pv;
+                if (d.TryGetValue("prices", out pv) && pv is Dictionary<string, object>)
+                {
+                    foreach (KeyValuePair<string, object> kv in (Dictionary<string, object>)pv)
+                    {
+                        if (kv.Key == null) continue;
+                        double pr = 0;
+                        if (kv.Value is double) pr = (double)kv.Value;
+                        else if (kv.Value != null)
+                            double.TryParse(kv.Value.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out pr);
+                        if (pr >= 0) l.Prices[kv.Key] = pr;
+                    }
+                }
                 list.Add(l);
             }
             return list;
@@ -475,6 +506,15 @@ namespace Adalya
                 s.CopiesRecu = GInt(d, "copiesRecu", 1);
                 if (s.CopiesBon < 1) s.CopiesBon = 1; if (s.CopiesBon > 2) s.CopiesBon = 2;
                 if (s.CopiesRecu < 1) s.CopiesRecu = 1; if (s.CopiesRecu > 2) s.CopiesRecu = 2;
+                s.EmailEnabled = GB(d, "emailEnabled", false);
+                s.EmailAutoClose = GB(d, "emailAutoClose", true);
+                s.EmailTo = GS(d, "emailTo", "larabass.brahime.45@gmail.com");
+                s.EmailFrom = GS(d, "emailFrom", "larabass.brahime.45@gmail.com");
+                s.SmtpHost = GS(d, "smtpHost", "smtp.gmail.com");
+                s.SmtpPort = GInt(d, "smtpPort", 587);
+                s.SmtpSsl = GB(d, "smtpSsl", true);
+                s.SmtpUser = GS(d, "smtpUser", "larabass.brahime.45@gmail.com");
+                s.SmtpPass = GS(d, "smtpPass", "");
             }
             return s;
         }
@@ -507,7 +547,12 @@ namespace Adalya
         public static Dictionary<string, object> D(Location l)
         {
             Dictionary<string, object> d = new Dictionary<string, object>();
-            d["id"] = l.Id; d["name"] = l.Name; d["tables"] = l.Tables; return d;
+            d["id"] = l.Id; d["name"] = l.Name;
+            Dictionary<string, object> prices = new Dictionary<string, object>();
+            if (l.Prices != null)
+                foreach (KeyValuePair<string, double> kv in l.Prices) prices[kv.Key] = kv.Value;
+            d["prices"] = prices;
+            return d;
         }
         public static Dictionary<string, object> D(Order o)
         {
@@ -539,6 +584,15 @@ namespace Adalya
             d["shiftMatin"] = s.ShiftMatin; d["shiftSoir"] = s.ShiftSoir; d["shiftEnd"] = s.ShiftEnd;
             d["printerName"] = s.PrinterName; d["lang"] = s.Lang;
             d["copiesBon"] = s.CopiesBon; d["copiesRecu"] = s.CopiesRecu;
+            d["emailEnabled"] = s.EmailEnabled;
+            d["emailAutoClose"] = s.EmailAutoClose;
+            d["emailTo"] = s.EmailTo;
+            d["emailFrom"] = s.EmailFrom;
+            d["smtpHost"] = s.SmtpHost;
+            d["smtpPort"] = s.SmtpPort;
+            d["smtpSsl"] = s.SmtpSsl;
+            d["smtpUser"] = s.SmtpUser;
+            d["smtpPass"] = s.SmtpPass;
             return d;
         }
 
@@ -624,9 +678,9 @@ namespace Adalya
             foreach (string pn in pays) { Payment pm = new Payment(); pm.Id = Util.NewId(); pm.Name = pn; Payments.Add(pm); }
 
             Locations = new List<Location>();
-            Location l1 = new Location(); l1.Id = Util.NewId(); l1.Name = "VIP"; l1.Tables = 6; Locations.Add(l1);
-            Location l2 = new Location(); l2.Id = Util.NewId(); l2.Name = "Terrasse"; l2.Tables = 12; Locations.Add(l2);
-            Location l3 = new Location(); l3.Id = Util.NewId(); l3.Name = "Intérieur"; l3.Tables = 10; Locations.Add(l3);
+            Location l1 = new Location(); l1.Id = Util.NewId(); l1.Name = "VIP"; Locations.Add(l1);
+            Location l2 = new Location(); l2.Id = Util.NewId(); l2.Name = "Terrasse"; Locations.Add(l2);
+            Location l3 = new Location(); l3.Id = Util.NewId(); l3.Name = "Intérieur"; Locations.Add(l3);
 
             Users = new List<User>();
             // Connexion : deux comptes seulement (admin + caissier)
@@ -767,6 +821,15 @@ namespace Adalya
         // ---------- accès pratiques ----------
         public static Product ProductById(string id) { return Products.FirstOrDefault(delegate(Product p) { return p.Id == id; }); }
         public static Location LocationById(string id) { return Locations.FirstOrDefault(delegate(Location l) { return l.Id == id; }); }
+
+        public static double PriceAt(Product p, string locationId)
+        {
+            if (p == null) return 0;
+            Location loc = LocationById(locationId);
+            if (loc != null && loc.Prices != null && loc.Prices.ContainsKey(p.Id))
+                return loc.Prices[p.Id];
+            return p.Price;
+        }
         public static Payment PaymentById(string id) { return Payments.FirstOrDefault(delegate(Payment p) { return p.Id == id; }); }
         public static Order OrderById(string id) { return Orders.FirstOrDefault(delegate(Order o) { return o.Id == id; }); }
         public static User UserById(string id) { return Users.FirstOrDefault(delegate(User u) { return u.Id == id; }); }

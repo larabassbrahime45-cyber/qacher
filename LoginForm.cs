@@ -19,7 +19,7 @@ namespace Adalya
 
         public LoginForm()
         {
-            Text = "Adalya — Connexion";
+            Text = "Adalya 2 — Connexion";
             BackColor = Ui.Bg;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -76,7 +76,7 @@ namespace Adalya
             _pin.PasswordChar = '*';
             _pin.Font = Ui.F(20f, true);
             _pin.TextAlign = HorizontalAlignment.Center;
-            _pin.BackColor = Color.Black; _pin.ForeColor = Ui.Gold;
+            _pin.BackColor = Color.FromArgb(8, 14, 26); _pin.ForeColor = Ui.Gold;
             _pin.BorderStyle = BorderStyle.FixedSingle;
             _pin.SetBounds(24, 306, ClientSize.Width - 48, 42);
             _pin.KeyDown += delegate(object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) DoLogin(); };
@@ -119,7 +119,7 @@ namespace Adalya
                 if (u.Role != "admin" && u.Role != "caissier") continue;
                 string role = (u.Role == "admin") ? I18n.T("Administrateur", "مدير") : I18n.T("Caissier", "أمين الصندوق");
                 Button b = Ui.Btn(u.Name + Environment.NewLine + role, Ui.Panel2, Ui.Txt, 200, 56, 10f, false);
-                if (u.Id == _selectedUserId) { b.BackColor = Ui.Gold; b.ForeColor = Color.Black; }
+                if (u.Id == _selectedUserId) { b.BackColor = Ui.Gold; b.ForeColor = Ui.Ink; }
                 string uid = u.Id;
                 b.Click += delegate { _selectedUserId = uid; _err.Text = " "; RenderUserButtons(); _pin.Focus(); };
                 _usersRow.Controls.Add(b);

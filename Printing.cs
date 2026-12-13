@@ -101,11 +101,9 @@ namespace Adalya
             y += 2;
 
             DrawLeft(g, "Lieu / المكان : " + o.LocationName, fN, black, xL, y); y += 13;
-            string lt = "";
-            if (o.Table >= 0) lt = "Table / طاولة : " + o.Table + "   ";
             string num = o.Id.Length >= 4 ? o.Id.Substring(o.Id.Length - 4).ToUpperInvariant() : o.Id;
-            DrawLeft(g, lt + "N° " + num, fN, black, xL, y); y += 13;
-            DrawLeft(g, "Serveur / النادل : " + o.ServerName, fN, black, xL, y); y += 14;
+            DrawLeft(g, "N° " + num, fN, black, xL, y); y += 13;
+            DrawLeft(g, "Employé / العامل : " + o.ServerName, fN, black, xL, y); y += 14;
             y = DashLine(g, xL, xR, y);
 
             // entête colonnes : Article | P.U | Qté | Total
@@ -156,7 +154,7 @@ namespace Adalya
             demo.Id = "test0000";
             demo.DateIso = Util.NowIso();
             demo.LocationName = "TEST";
-            demo.Table = 1;
+            demo.Table = -1;
             demo.ServerName = (Store.Session != null) ? Store.Session.Name : "Test";
             demo.PaymentName = "Espèces";
             demo.Status = "paid";

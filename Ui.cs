@@ -1,5 +1,5 @@
 ﻿// =====================================================================
-//  ADALYA natif — Thème sombre/or + aides UI + pavé numérique tactile.
+//  ADALYA natif — Thème moderne ardoise / cyan + aides UI + pavé numérique.
 // =====================================================================
 using System;
 using System.Drawing;
@@ -9,17 +9,19 @@ namespace Adalya
 {
     public static class Ui
     {
-        public static Color Bg = Color.FromArgb(17, 17, 17);
-        public static Color Panel = Color.FromArgb(28, 28, 28);
-        public static Color Panel2 = Color.FromArgb(36, 36, 36);
-        public static Color Line = Color.FromArgb(64, 64, 64);
-        public static Color Gold = Color.FromArgb(245, 197, 24);
-        public static Color Txt = Color.FromArgb(242, 242, 242);
-        public static Color Muted = Color.FromArgb(154, 154, 154);
-        public static Color Green = Color.FromArgb(46, 204, 113);
-        public static Color Red = Color.FromArgb(231, 76, 60);
-        public static Color Blue = Color.FromArgb(52, 120, 190);
-        public static Color Orange = Color.FromArgb(180, 120, 30);
+        // Ardoise froide + accent cyan (tactile, lisible, moderne)
+        public static Color Bg = Color.FromArgb(11, 18, 32);
+        public static Color Panel = Color.FromArgb(22, 32, 48);
+        public static Color Panel2 = Color.FromArgb(30, 42, 62);
+        public static Color Line = Color.FromArgb(48, 64, 90);
+        public static Color Gold = Color.FromArgb(34, 211, 238);      // accent cyan
+        public static Color Txt = Color.FromArgb(236, 242, 255);
+        public static Color Muted = Color.FromArgb(148, 163, 184);
+        public static Color Green = Color.FromArgb(52, 211, 153);
+        public static Color Red = Color.FromArgb(248, 113, 113);
+        public static Color Blue = Color.FromArgb(96, 165, 250);
+        public static Color Orange = Color.FromArgb(251, 146, 60);
+        public static Color Ink = Color.FromArgb(11, 18, 32);        // texte sur accent
 
         public const string FontName = "Tahoma";   // présent sur Win7, gère l'arabe
 
@@ -43,7 +45,12 @@ namespace Adalya
             return b;
         }
 
-        public static Button Gold1(string text, int w, int h) { Button b = Btn(text, Gold, Color.Black, w, h, 11f, true); b.FlatAppearance.BorderColor = Gold; return b; }
+        public static Button Gold1(string text, int w, int h)
+        {
+            Button b = Btn(text, Gold, Ink, w, h, 11f, true);
+            b.FlatAppearance.BorderColor = Gold;
+            return b;
+        }
         public static Button Ghost(string text, int w, int h) { return Btn(text, Panel2, Txt, w, h, 10.5f, false); }
         public static Button Danger(string text, int w, int h) { Button b = Btn(text, Red, Color.White, w, h, 10.5f, true); b.FlatAppearance.BorderColor = Red; return b; }
         public static Button Info(string text, int w, int h) { Button b = Btn(text, Blue, Color.White, w, h, 10.5f, true); b.FlatAppearance.BorderColor = Blue; return b; }
@@ -61,7 +68,7 @@ namespace Adalya
         {
             TextBox t = new TextBox();
             t.Text = text; t.Width = w; t.Font = F(size, false);
-            t.BackColor = Color.Black; t.ForeColor = Txt; t.BorderStyle = BorderStyle.FixedSingle;
+            t.BackColor = Color.FromArgb(8, 14, 26); t.ForeColor = Txt; t.BorderStyle = BorderStyle.FixedSingle;
             return t;
         }
 
@@ -103,7 +110,6 @@ namespace Adalya
             g.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
         }
 
-        // Lance le clavier visuel de Windows (pour champs texte, PC tactile)
         public static void OpenWindowsKeyboard()
         {
             try { System.Diagnostics.Process.Start("osk.exe"); }
@@ -119,7 +125,6 @@ namespace Adalya
         }
     }
 
-    // ---------------- Pavé numérique tactile ----------------
     public class NumPadDialog : Form
     {
         TextBox _display;
@@ -142,7 +147,7 @@ namespace Adalya
             _display.ReadOnly = true;
             _display.Font = Ui.F(20f, true);
             _display.TextAlign = HorizontalAlignment.Center;
-            _display.BackColor = Color.Black; _display.ForeColor = Ui.Gold;
+            _display.BackColor = Color.FromArgb(8, 14, 26); _display.ForeColor = Ui.Gold;
             _display.BorderStyle = BorderStyle.FixedSingle;
             _display.SetBounds(16, 14, 260, 40);
             _display.Text = initial == null ? "" : initial;
@@ -193,7 +198,6 @@ namespace Adalya
             _display.Text = _display.Text + k;
         }
 
-        // Renvoie null si annulé
         public static string Ask(IWin32Window owner, string title, string initial, bool allowDot)
         {
             using (NumPadDialog d = new NumPadDialog(title, initial, allowDot))

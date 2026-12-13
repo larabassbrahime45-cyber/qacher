@@ -114,6 +114,20 @@ namespace Adalya
             bHtml.Click += delegate { ExportReportHtml(); };
             bar.Controls.Add(bHtml);
 
+            Button bMail = Ui.Ghost(I18n.T("Envoyer e-mail", "إرسال بريد"), 150, 40);
+            bMail.Location = new Point(802, 58);
+            bMail.Click += delegate
+            {
+                string dayKey = Util.TodayKey();
+                if (_rType.SelectedIndex == 0)
+                    dayKey = _rDay.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                string err;
+                bool ok = EmailReports.SendDailyReport(dayKey, out err);
+                if (ok) Toast(I18n.T("Rapport envoyé par e-mail", "تم إرسال التقرير بالبريد"));
+                else MessageBox.Show(this, err, "Adalya");
+            };
+            bar.Controls.Add(bMail);
+
             _reportBox = new Panel();
             _reportBox.Dock = DockStyle.Fill;
             _reportBox.AutoScroll = true;
@@ -226,7 +240,6 @@ namespace Adalya
             foreach (Order o in openSorted)
             {
                 string desc = string.IsNullOrEmpty(o.LocationName) ? "-" : o.LocationName;
-                if (o.Table >= 0) desc += " T." + o.Table;
                 if (!string.IsNullOrEmpty(o.ServerName)) desc += " — " + o.ServerName;
                 string hm = Util.ParseIsoLocal(o.DateIso).ToString("HH:mm");
                 d.ByOpen.Add(new string[] { desc, hm, Util.Money(o.Total) });
