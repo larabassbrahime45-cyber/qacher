@@ -622,12 +622,9 @@ export function Parametres() {
   const { data, updateSettings, saveData, showToast, backupJson, restoreJson } = useStore();
   const lang = data.settings.lang;
   const [cfg, setCfg] = useState({ ...data.settings });
-  const [adminPin, setAdminPin] = useState(
-    data.users.find((u) => u.role === "admin")?.pin || "",
-  );
-  const [caissPin, setCaissPin] = useState(
-    data.users.find((u) => u.role === "caissier")?.pin || "",
-  );
+  // Leave blank = keep current hashed PIN (never show stored secret).
+  const [adminPin, setAdminPin] = useState("");
+  const [caissPin, setCaissPin] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   return (
@@ -654,26 +651,46 @@ export function Parametres() {
           <input value={cfg.shiftEnd} onChange={(e) => setCfg({ ...cfg, shiftEnd: e.target.value })} />
         </label>
         <label>
-          {t(lang, "PIN Admin", "رمز المدير")}
-          <input value={adminPin} onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          {t(lang, "Nouveau PIN Admin (optionnel)", "رمز مدير جديد (اختياري)")}
+          <input
+            type="password"
+            value={adminPin}
+            placeholder="••••"
+            onChange={(e) => setAdminPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
         </label>
         <label>
-          {t(lang, "PIN Caissier", "رمز أمين الصندوق")}
-          <input value={caissPin} onChange={(e) => setCaissPin(e.target.value.replace(/\D/g, "").slice(0, 6))} />
+          {t(lang, "Nouveau PIN Caissier (optionnel)", "رمز أمين صندوق جديد (اختياري)")}
+          <input
+            type="password"
+            value={caissPin}
+            placeholder="••••"
+            onChange={(e) => setCaissPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+          />
         </label>
       </div>
       <div className="toolbar" style={{ marginTop: "1rem" }}>
         <button
           type="button"
           className="btn-gold"
-          onClick={() => {
+          onClick={async () => {
+            if (adminPin && caissPin && adminPin === caissPin) {
+              showToast(t(lang, "Les deux PIN doivent être différents.", "الرمزان يجب أن يختلفا."));
+              return;
+            }
             updateSettings(cfg);
             const users = data.users.map((u) => {
-              if (u.role === "admin") return { ...u, pin: adminPin || u.pin };
-              if (u.role === "caissier") return { ...u, pin: caissPin || u.pin };
+              if (u.role === "admin" && adminPin.length >= 4) return { ...u, pin: adminPin };
+              if (u.role === "caissier" && caissPin.length >= 4) return { ...u, pin: caissPin };
               return u;
             });
-            saveData({ ...data, settings: { ...data.settings, ...cfg }, users });
+            const err = await saveData({ ...data, settings: { ...data.settings, ...cfg }, users });
+            if (err) {
+              showToast(t(lang, "Action non autorisée", "غير مسموح"));
+              return;
+            }
+            setAdminPin("");
+            setCaissPin("");
             showToast(t(lang, "Paramètres enregistrés", "تم حفظ الإعدادات"));
           }}
         >
@@ -704,11 +721,11 @@ export function Parametres() {
             const f = e.target.files?.[0];
             if (!f) return;
             const text = await f.text();
-            const err = restoreJson(text);
+            const err = await restoreJson(text);
             showToast(
               err
-                ? t(lang, "Fichier non reconnu", "ملف غير معروف")
-                : t(lang, "Restauration OK", "تمت الاستعادة"),
+                ? t(lang, "Restauration refusée ou fichier invalide", "الاستعادة مرفوضة أو الملف غير صالح")
+                : t(lang, "Restauration OK — reconnectez-vous", "تمت الاستعادة — أعد الدخول"),
             );
             e.target.value = "";
           }}

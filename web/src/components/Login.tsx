@@ -34,8 +34,8 @@ function FirstSetup() {
   const [step, setStep] = useState<"admin" | "caissier">("admin");
   const [err, setErr] = useState(" ");
 
-  function finish() {
-    const res = completeSetup(adminPin, caissPin);
+  async function finish() {
+    const res = await completeSetup(adminPin, caissPin);
     if (res === "bad_admin")
       setErr(t(lang, "PIN admin : 4 à 6 chiffres.", "رمز المدير: 4 إلى 6 أرقام."));
     else if (res === "bad_caissier")
@@ -121,12 +121,12 @@ export function Login() {
 
   if (needsSetup) return <FirstSetup />;
 
-  function doLogin() {
+  async function doLogin() {
     if (!selected) {
       setErr(t(lang, "Choisissez un profil.", "اختر ملفًا"));
       return;
     }
-    const res = login(selected, pin);
+    const res = await login(selected, pin);
     if (res) {
       setErr(t(lang, "Mot de passe incorrect.", "كلمة السر غير صحيحة"));
       setPin("");

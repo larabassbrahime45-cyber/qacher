@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { hashPin, hashUsersPins, isHashedPin, isPlainPin } from "./pin";
 import { createSeed } from "./seed";
 import type {
   AppData,
@@ -19,8 +20,7 @@ import type {
 } from "./types";
 import { currentShift, newId, nowIso } from "./util";
 
-const STORAGE_KEY = "adalya-web-data-v2";
-const SESSION_KEY = "adalya-web-session";
+const STORAGE_KEY = "adalya-web-data-v3";
 
 function normalizeData(parsed: AppData): AppData {
   return {
@@ -38,11 +38,17 @@ function normalizeData(parsed: AppData): AppData {
   };
 }
 
-function loadData(): AppData {
+function loadDataSync(): AppData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as AppData;
+      if (parsed?.users?.length) return normalizeData(parsed);
+    }
+    // migrate v2 → v3 once
+    const legacy = localStorage.getItem("adalya-web-data-v2");
+    if (legacy) {
+      const parsed = JSON.parse(legacy) as AppData;
       if (parsed?.users?.length) return normalizeData(parsed);
     }
   } catch {
@@ -74,46 +80,68 @@ interface StoreApi {
   needsSetup: boolean;
   setPage: (p: PageKey) => void;
   setLang: (lang: "fr" | "ar") => void;
-  login: (userId: string, pin: string) => string | null;
+  login: (userId: string, pin: string) => Promise<string | null>;
   logout: () => void;
-  completeSetup: (adminPin: string, caissierPin: string) => string | null;
+  completeSetup: (adminPin: string, caissierPin: string) => Promise<string | null>;
   showToast: (msg: string) => void;
-  saveData: (next: AppData) => void;
-  updateSettings: (patch: Partial<Settings>) => void;
+  saveData: (next: AppData) => Promise<string | null>;
+  updateSettings: (patch: Partial<Settings>) => string | null;
   setCart: (c: CartState | ((prev: CartState) => CartState)) => void;
   resetCart: () => void;
   saveOrder: (payNow: boolean) => string | null;
   payOrder: (orderId: string, paymentId: string) => string | null;
-  cancelOrder: (orderId: string) => void;
-  deleteOrder: (orderId: string) => void;
+  cancelOrder: (orderId: string) => string | null;
+  deleteOrder: (orderId: string) => string | null;
   defaultPaymentId: () => string;
   candidateServers: (locationId: string) => User[];
   backupJson: () => string;
-  restoreJson: (json: string) => string | null;
+  restoreJson: (json: string) => Promise<string | null>;
 }
 
 const Ctx = createContext<StoreApi | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<AppData>(() => loadData());
-  const [session, setSession] = useState<User | null>(() => {
-    try {
-      const id = sessionStorage.getItem(SESSION_KEY);
-      if (!id) return null;
-      const d = loadData();
-      return d.users.find((u) => u.id === id) ?? null;
-    } catch {
-      return null;
-    }
-  });
+  const [data, setData] = useState<AppData>(() => loadDataSync());
+  // Session is memory-only: refresh always requires PIN again.
+  const [session, setSession] = useState<User | null>(null);
   const [page, setPage] = useState<PageKey>("caisse");
   const [cart, setCart] = useState<CartState>(emptyCart);
   const [toast, setToast] = useState("");
+
+  // One-time: hash any legacy plaintext PINs then drop old session keys.
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem("adalya-web-session");
+    } catch {
+      /* ignore */
+    }
+    let cancelled = false;
+    (async () => {
+      const users = await hashUsersPins(data.users);
+      if (cancelled) return;
+      const changed = users.some((u, i) => u.pin !== data.users[i]?.pin);
+      if (!changed) return;
+      const next = { ...data, users };
+      setData(next);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.removeItem("adalya-web-data-v2");
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount for migration
+  }, []);
 
   const persist = useCallback((next: AppData) => {
     setData(next);
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
   }, []);
+
+  const requireSession = useCallback((): User | null => session, [session]);
+  const requireAdmin = useCallback((): User | null => {
+    if (!session || session.role !== "admin") return null;
+    return session;
+  }, [session]);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -126,17 +154,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [toast]);
 
   const saveData = useCallback(
-    (next: AppData) => {
-      persist(next);
+    async (next: AppData) => {
+      if (!requireAdmin()) return "forbidden";
+      const users = await hashUsersPins(next.users);
+      persist({ ...next, users });
+      return null;
     },
-    [persist],
+    [persist, requireAdmin],
   );
 
   const updateSettings = useCallback(
     (patch: Partial<Settings>) => {
+      const keys = Object.keys(patch);
+      const langOnly = keys.length === 1 && keys[0] === "lang";
+      // Language can change on login/setup screens; other settings need admin.
+      if (!langOnly && !requireAdmin()) return "forbidden";
       persist({ ...data, settings: { ...data.settings, ...patch } });
+      return null;
     },
-    [data, persist],
+    [data, persist, requireAdmin],
   );
 
   const setLang = useCallback(
@@ -153,35 +189,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data.users]);
 
   const login = useCallback(
-    (userId: string, pin: string) => {
+    async (userId: string, pin: string) => {
       const u = data.users.find((x) => x.id === userId);
-      if (!u || !u.pin || u.pin !== pin.trim()) return "bad_pin";
+      if (!u || !u.pin) return "bad_pin";
       if (u.role !== "admin" && u.role !== "caissier") return "bad_role";
-      setSession(u);
-      sessionStorage.setItem(SESSION_KEY, u.id);
+      const trimmed = pin.trim();
+      let ok = false;
+      if (isHashedPin(u.pin)) {
+        ok = (await hashPin(trimmed)) === u.pin;
+      } else if (isPlainPin(u.pin)) {
+        ok = u.pin === trimmed;
+        if (ok) {
+          const users = await hashUsersPins(
+            data.users.map((x) => (x.id === u.id ? { ...x, pin: trimmed } : x)),
+          );
+          persist({ ...data, users });
+        }
+      }
+      if (!ok) return "bad_pin";
+      setSession({ id: u.id, name: u.name, role: u.role, pin: "", shift: u.shift, locationIds: u.locationIds });
       setPage("caisse");
       return null;
     },
-    [data.users],
+    [data, persist],
   );
 
   const completeSetup = useCallback(
-    (adminPin: string, caissierPin: string) => {
+    async (adminPin: string, caissierPin: string) => {
       const a = adminPin.trim();
       const c = caissierPin.trim();
-      if (a.length < 4 || a.length > 6 || !/^\d+$/.test(a)) return "bad_admin";
-      if (c.length < 4 || c.length > 6 || !/^\d+$/.test(c)) return "bad_caissier";
+      if (!isPlainPin(a)) return "bad_admin";
+      if (!isPlainPin(c)) return "bad_caissier";
       if (a === c) return "same";
+      const aHash = await hashPin(a);
+      const cHash = await hashPin(c);
       const users = data.users.map((u) => {
-        if (u.role === "admin") return { ...u, pin: a };
-        if (u.role === "caissier") return { ...u, pin: c };
+        if (u.role === "admin") return { ...u, pin: aHash };
+        if (u.role === "caissier") return { ...u, pin: cHash };
         return u;
       });
       const admin = users.find((u) => u.role === "admin");
       persist({ ...data, users });
       if (admin) {
-        setSession(admin);
-        sessionStorage.setItem(SESSION_KEY, admin.id);
+        setSession({ ...admin, pin: "" });
         setPage("caisse");
       }
       return null;
@@ -191,7 +241,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     setSession(null);
-    sessionStorage.removeItem(SESSION_KEY);
     setCart(emptyCart());
   }, []);
 
@@ -219,7 +268,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const saveOrder = useCallback(
     (payNow: boolean) => {
-      if (!session) return "no_session";
+      if (!requireSession()) return "no_session";
       if (!cart.locationId) return "no_place";
       if (cart.items.length === 0) return "empty";
       if (!cart.serverId) return "no_server";
@@ -287,11 +336,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPage(ret as PageKey);
       return null;
     },
-    [cart, data, defaultPaymentId, persist, session],
+    [cart, data, defaultPaymentId, persist, requireSession],
   );
 
   const payOrder = useCallback(
     (orderId: string, paymentId: string) => {
+      if (!requireSession()) return "no_session";
       const pay = data.payments.find((p) => p.id === paymentId && p.active);
       if (!pay) return "no_payment";
       const orders = data.orders.map((o) => {
@@ -307,34 +357,43 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persist({ ...data, orders });
       return null;
     },
-    [data, persist],
+    [data, persist, requireSession],
   );
 
   const cancelOrder = useCallback(
     (orderId: string) => {
-      if (!session) return;
+      const admin = requireAdmin();
+      if (!admin) return "forbidden";
       const orders = data.orders.map((o) => {
         if (o.id !== orderId || o.status === "cancelled") return o;
         return {
           ...o,
           status: "cancelled" as const,
           cancelledAt: nowIso(),
-          cancelledBy: session.name,
+          cancelledBy: admin.name,
         };
       });
       persist({ ...data, orders });
+      return null;
     },
-    [data, persist, session],
+    [data, persist, requireAdmin],
   );
 
   const deleteOrder = useCallback(
     (orderId: string) => {
+      if (!requireAdmin()) return "forbidden";
       persist({ ...data, orders: data.orders.filter((o) => o.id !== orderId) });
+      return null;
     },
-    [data, persist],
+    [data, persist, requireAdmin],
   );
 
   const backupJson = useCallback(() => {
+    // Export pin hashes only (never plaintext). Session never included.
+    const users = data.users.map((u) => ({
+      ...u,
+      pin: isHashedPin(u.pin) ? u.pin : u.pin ? "[redacted]" : "",
+    }));
     return JSON.stringify(
       {
         _app: "adalya",
@@ -344,7 +403,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         products: data.products,
         payments: data.payments,
         locations: data.locations,
-        users: data.users,
+        users,
         orders: data.orders,
         settings: data.settings,
       },
@@ -354,12 +413,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [data]);
 
   const restoreJson = useCallback(
-    (json: string) => {
+    async (json: string) => {
+      if (!requireAdmin()) return "forbidden";
       try {
         const d = JSON.parse(json);
         if (!d || d._app !== "adalya") return "bad_file";
+        let users = (d.users ?? data.users) as User[];
+        users = await hashUsersPins(users);
+        users = users.map((u) =>
+          u.pin === "[redacted]" ? { ...u, pin: data.users.find((x) => x.id === u.id)?.pin || "" } : u,
+        );
         const next = normalizeData({
-          users: d.users ?? data.users,
+          users,
           categories: d.categories ?? data.categories,
           products: d.products ?? data.products,
           payments: d.payments ?? data.payments,
@@ -369,12 +434,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         });
         if (d._lang === "ar" || d._lang === "fr") next.settings.lang = d._lang;
         persist(next);
+        setSession(null);
         return null;
       } catch (e) {
         return e instanceof Error ? e.message : "error";
       }
     },
-    [data, persist],
+    [data, persist, requireAdmin],
   );
 
   const api = useMemo<StoreApi>(
