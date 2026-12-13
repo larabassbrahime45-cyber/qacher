@@ -90,8 +90,9 @@ Rapports : bouton "Imprimer" (choix de l'imprimante, format A4) ou
 5) FONCTIONS
 ----------------------------------------------------------------------
   - Bilingue Français / العربية (bouton en haut à droite).
-  - Serveurs : commandes liées au lieu (table optionnelle), service
-    Matin 7h-16h / Soir 16h-1h automatique.
+  - Employés : commandes liées au lieu (sans tables) + prix par lieu
+    (ex. VIP), service Matin 7h-16h / Soir 16h-1h automatique.
+  - Caisse : cartes par employé avec ses commandes du jour.
   - Journée commerciale jusqu'à l'heure de fin (ex 1h du matin) :
     les ventes de 00h-01h comptent sur la bonne journée.
   - Caisse : encaisser, modifier, imprimer, annuler (admin),

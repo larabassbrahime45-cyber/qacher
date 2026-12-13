@@ -226,7 +226,6 @@ namespace Adalya
             foreach (Order o in openSorted)
             {
                 string desc = string.IsNullOrEmpty(o.LocationName) ? "-" : o.LocationName;
-                if (o.Table >= 0) desc += " T." + o.Table;
                 if (!string.IsNullOrEmpty(o.ServerName)) desc += " — " + o.ServerName;
                 string hm = Util.ParseIsoLocal(o.DateIso).ToString("HH:mm");
                 d.ByOpen.Add(new string[] { desc, hm, Util.Money(o.Total) });

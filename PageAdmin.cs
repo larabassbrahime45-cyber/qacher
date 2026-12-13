@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Printing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -487,7 +488,7 @@ namespace Adalya
         }
 
         // =====================================================
-        //  LIEUX & TABLES
+        //  LIEUX & PRIX
         // =====================================================
         void BuildLieux()
         {
@@ -502,10 +503,10 @@ namespace Adalya
             Ui.StyleGrid(g);
             g.Dock = DockStyle.Fill;
             g.Columns.Add("n", I18n.T("Nom", "الاسم"));
-            g.Columns.Add("t", I18n.T("Tables", "طاولات"));
-            g.Columns.Add("s", I18n.T("Serveurs", "النُّدُل"));
+            g.Columns.Add("t", I18n.T("Prix personnalisés", "أسعار مخصصة"));
+            g.Columns.Add("s", I18n.T("Employés", "العمّال"));
             DataGridViewButtonColumn e1 = new DataGridViewButtonColumn();
-            e1.Text = I18n.T("Modifier", "تعديل"); e1.UseColumnTextForButtonValue = true; e1.FlatStyle = FlatStyle.Flat;
+            e1.Text = I18n.T("Modifier / Prix", "تعديل / أسعار"); e1.UseColumnTextForButtonValue = true; e1.FlatStyle = FlatStyle.Flat;
             g.Columns.Add(e1);
             DataGridViewButtonColumn e2 = new DataGridViewButtonColumn();
             e2.Text = I18n.T("Suppr", "حذف"); e2.UseColumnTextForButtonValue = true; e2.FlatStyle = FlatStyle.Flat;
@@ -516,7 +517,8 @@ namespace Adalya
                 List<string> srv = new List<string>();
                 foreach (User u in Store.Users)
                     if (u.Role == "serveur" && u.LocationIds.Contains(l.Id)) srv.Add(u.Name);
-                int r = g.Rows.Add(l.Name, l.Tables, string.Join(", ", srv.ToArray()), "", "");
+                int nPrices = (l.Prices == null) ? 0 : l.Prices.Count;
+                int r = g.Rows.Add(l.Name, nPrices, string.Join(", ", srv.ToArray()), "", "");
                 g.Rows[r].Tag = l.Id;
             }
             g.CellContentClick += delegate(object s, DataGridViewCellEventArgs e)
@@ -541,19 +543,52 @@ namespace Adalya
         void EditLocationDialog(Location l)
         {
             bool isNew = (l == null);
-            Form f = MkDialog(isNew ? I18n.T("Nouveau lieu", "مكان جديد") : I18n.T("Modifier lieu", "تعديل مكان"), 400, 250);
+            Form f = MkDialog(isNew ? I18n.T("Nouveau lieu", "مكان جديد") : I18n.T("Modifier lieu / prix", "تعديل مكان / أسعار"), 520, 520);
             TextBox tName = AddTextRow(f, I18n.T("Nom du lieu", "اسم المكان"), isNew ? "" : l.Name, 12, true);
-            TextBox tTables = AddNumRow(f, I18n.T("Nombre de tables", "عدد الطاولات"), isNew ? "8" : l.Tables.ToString(), 74, false);
+
+            Label tip = Ui.Lbl(I18n.T("Prix pour ce lieu (vide = prix catalogue)", "أسعار هذا المكان (فارغ = سعر القائمة)"), 9f, false, Ui.Muted);
+            tip.Location = new Point(16, 74);
+            f.Controls.Add(tip);
+
+            Panel scroll = new Panel();
+            scroll.SetBounds(16, 96, f.ClientSize.Width - 32, 340);
+            scroll.AutoScroll = true;
+            scroll.BackColor = Ui.Bg;
+            f.Controls.Add(scroll);
+
+            Dictionary<string, TextBox> boxes = new Dictionary<string, TextBox>();
+            int y = 4;
+            foreach (Product p in Store.Products)
+            {
+                Label pn = Ui.Lbl(p.Name + " (" + Util.Money(p.Price) + ")", 9f, false, Ui.Txt);
+                pn.Location = new Point(4, y + 6);
+                scroll.Controls.Add(pn);
+                string cur = "";
+                if (!isNew && l.Prices != null && l.Prices.ContainsKey(p.Id))
+                    cur = l.Prices[p.Id].ToString(CultureInfo.InvariantCulture);
+                TextBox tb = Ui.Tb(cur, 100, 10f);
+                tb.Location = new Point(300, y);
+                scroll.Controls.Add(tb);
+                boxes[p.Id] = tb;
+                y += 36;
+            }
+
             AddDialogButtons(f, delegate
             {
                 string name = tName.Text.Trim();
                 if (name.Length == 0) { MessageBox.Show(f, I18n.T("Nom requis", "الاسم مطلوب"), "Adalya"); return; }
-                int nb;
-                if (!int.TryParse(tTables.Text.Trim(), out nb) || nb < 1 || nb > 99)
-                { MessageBox.Show(f, I18n.T("Nombre de tables invalide", "عدد غير صالح"), "Adalya"); return; }
                 Location target = isNew ? new Location() : l;
-                if (isNew) { target.Id = Util.NewId(); Store.Locations.Add(target); }
-                target.Name = name; target.Tables = nb;
+                if (isNew) { target.Id = Util.NewId(); target.Prices = new Dictionary<string, double>(); Store.Locations.Add(target); }
+                if (target.Prices == null) target.Prices = new Dictionary<string, double>();
+                target.Name = name;
+                target.Prices.Clear();
+                foreach (KeyValuePair<string, TextBox> kv in boxes)
+                {
+                    string raw = kv.Value.Text.Trim();
+                    if (raw.Length == 0) continue;
+                    double pr = Util.ParsePrice(raw);
+                    if (pr >= 0) target.Prices[kv.Key] = pr;
+                }
                 Store.Save(); f.Close(); Go("lieux");
             });
             f.ShowDialog(this);
