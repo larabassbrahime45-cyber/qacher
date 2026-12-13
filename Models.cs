@@ -90,12 +90,12 @@ namespace Adalya
         // E-mail / SMTP — envoi des rapports (manuel + auto à la clôture)
         public bool EmailEnabled = false;
         public bool EmailAutoClose = true;   // envoyer automatiquement à la clôture du jour
-        public string EmailTo = "larabass.brahime.zawi@gmail.com";
-        public string EmailFrom = "larabass.brahime.zawi@gmail.com";
+        public string EmailTo = "larabass.brahime.45@gmail.com";
+        public string EmailFrom = "larabass.brahime.45@gmail.com";
         public string SmtpHost = "smtp.gmail.com";
         public int SmtpPort = 587;
         public bool SmtpSsl = true;
-        public string SmtpUser = "larabass.brahime.zawi@gmail.com";
+        public string SmtpUser = "larabass.brahime.45@gmail.com";
         public string SmtpPass = "";
     }
 
@@ -508,12 +508,12 @@ namespace Adalya
                 if (s.CopiesRecu < 1) s.CopiesRecu = 1; if (s.CopiesRecu > 2) s.CopiesRecu = 2;
                 s.EmailEnabled = GB(d, "emailEnabled", false);
                 s.EmailAutoClose = GB(d, "emailAutoClose", true);
-                s.EmailTo = GS(d, "emailTo", "larabass.brahime.zawi@gmail.com");
-                s.EmailFrom = GS(d, "emailFrom", "larabass.brahime.zawi@gmail.com");
+                s.EmailTo = GS(d, "emailTo", "larabass.brahime.45@gmail.com");
+                s.EmailFrom = GS(d, "emailFrom", "larabass.brahime.45@gmail.com");
                 s.SmtpHost = GS(d, "smtpHost", "smtp.gmail.com");
                 s.SmtpPort = GInt(d, "smtpPort", 587);
                 s.SmtpSsl = GB(d, "smtpSsl", true);
-                s.SmtpUser = GS(d, "smtpUser", "larabass.brahime.zawi@gmail.com");
+                s.SmtpUser = GS(d, "smtpUser", "larabass.brahime.45@gmail.com");
                 s.SmtpPass = GS(d, "smtpPass", "");
             }
             return s;
