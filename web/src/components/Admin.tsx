@@ -623,10 +623,10 @@ export function Parametres() {
   const lang = data.settings.lang;
   const [cfg, setCfg] = useState({ ...data.settings });
   const [adminPin, setAdminPin] = useState(
-    data.users.find((u) => u.role === "admin")?.pin || "1234",
+    data.users.find((u) => u.role === "admin")?.pin || "",
   );
   const [caissPin, setCaissPin] = useState(
-    data.users.find((u) => u.role === "caissier")?.pin || "1111",
+    data.users.find((u) => u.role === "caissier")?.pin || "",
   );
   const fileRef = useRef<HTMLInputElement>(null);
 

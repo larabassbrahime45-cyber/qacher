@@ -4,6 +4,15 @@ export function newId(): string {
   return Date.now().toString(16) + Math.floor(100000 + Math.random() * 900000).toString();
 }
 
+export function escapeHtml(s: string): string {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function nowIso(): string {
   return new Date().toISOString();
 }

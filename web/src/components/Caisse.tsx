@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { Order } from "../lib/types";
-import { fmtTime, money, todayKey } from "../lib/util";
+import { escapeHtml, fmtTime, money, todayKey } from "../lib/util";
 
 export function Caisse() {
   const store = useStore();
@@ -60,16 +60,25 @@ export function Caisse() {
       return;
     }
     const lines = o.items
-      .map((i) => `<div>${i.qty} × ${i.name} — ${money(i.price * i.qty, data.settings.currency)}</div>`)
+      .map(
+        (i) =>
+          `<div>${escapeHtml(String(i.qty))} × ${escapeHtml(i.name)} — ${escapeHtml(money(i.price * i.qty, data.settings.currency))}</div>`,
+      )
       .join("");
+    const place = escapeHtml(
+      `${o.locationName}${o.serverName ? ` · ${o.serverName}` : ""}`,
+    );
+    const statusLine = escapeHtml(`${o.serverName || ""} · ${o.status}`);
     win.document.write(`<!doctype html><html><head><title>Ticket</title>
       <style>body{font-family:monospace;padding:12px} h1{font-size:16px;text-align:center}</style></head>
-      <body><h1>${data.settings.restaurant}</h1>
-      <div>${o.locationName}${o.serverName ? " · " + o.serverName : ""}</div>
-      <div>${o.serverName} · ${o.status}</div><hr/>${lines}<hr/>
-      <strong>Total: ${money(o.total, data.settings.currency)}</strong>
-      <script>print()</script></body></html>`);
+      <body><h1>${escapeHtml(data.settings.restaurant)}</h1>
+      <div>${place}</div>
+      <div>${statusLine}</div><hr/>${lines}<hr/>
+      <strong>Total: ${escapeHtml(money(o.total, data.settings.currency))}</strong>
+      </body></html>`);
     win.document.close();
+    win.focus();
+    win.print();
     showToast(t(lang, "Ticket prêt à imprimer", "التذكرة جاهزة للطباعة"));
   }
 

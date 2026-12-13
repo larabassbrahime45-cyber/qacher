@@ -14,4 +14,4 @@ Dossier [`web/`](web/) — même fonctionnalités principales dans le navigateur
 cd web && npm install && npm run dev
 ```
 
-Comptes : **admin** / `1234` · **Caissier** / `1111`
+Au premier lancement web, choisissez les PIN admin et caissier.

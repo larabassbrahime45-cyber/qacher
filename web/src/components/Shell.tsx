@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { shiftLabel, t } from "../lib/i18n";
 import { useStore } from "../lib/store";
 import type { PageKey } from "../lib/types";
@@ -8,10 +8,26 @@ import { Caisse } from "./Caisse";
 import { OrderPage } from "./Order";
 import { Reports } from "./Reports";
 
+const ADMIN_ONLY: PageKey[] = [
+  "rapports",
+  "produits",
+  "paiements",
+  "serveurs",
+  "lieux",
+  "parametres",
+];
+
 export function Shell() {
   const { data, session, page, setPage, setLang, logout, toast } = useStore();
   const lang = data.settings.lang;
   const [clock, setClock] = useState("");
+
+  const isAdmin = session?.role === "admin";
+  const safePage: PageKey = useMemo(() => {
+    if (!session) return "caisse";
+    if (session.role !== "admin" && ADMIN_ONLY.includes(page)) return "caisse";
+    return page;
+  }, [page, session]);
 
   useEffect(() => {
     const tick = () => {
@@ -25,24 +41,28 @@ export function Shell() {
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    if (!session) return;
+    if (safePage !== page) setPage(safePage);
+  }, [page, safePage, session, setPage]);
+
   if (!session) return null;
 
-  const nav: { key: PageKey; label: string }[] =
-    session.role === "admin"
-      ? [
-          { key: "caisse", label: t(lang, "Caisse", "الصندوق") },
-          { key: "nouvelle", label: t(lang, "Nouvelle Commande", "طلب جديد") },
-          { key: "rapports", label: t(lang, "Rapports", "التقارير") },
-          { key: "produits", label: t(lang, "Produits", "المنتجات") },
-          { key: "paiements", label: t(lang, "Paiements", "طرق الدفع") },
-          { key: "serveurs", label: t(lang, "Employés", "العمّال") },
-          { key: "lieux", label: t(lang, "Lieux & Prix", "الأماكن والأسعار") },
-          { key: "parametres", label: t(lang, "Paramètres", "الإعدادات") },
-        ]
-      : [
-          { key: "caisse", label: t(lang, "Caisse", "الصندوق") },
-          { key: "nouvelle", label: t(lang, "Nouvelle Commande", "طلب جديد") },
-        ];
+  const nav: { key: PageKey; label: string }[] = isAdmin
+    ? [
+        { key: "caisse", label: t(lang, "Caisse", "الصندوق") },
+        { key: "nouvelle", label: t(lang, "Nouvelle Commande", "طلب جديد") },
+        { key: "rapports", label: t(lang, "Rapports", "التقارير") },
+        { key: "produits", label: t(lang, "Produits", "المنتجات") },
+        { key: "paiements", label: t(lang, "Paiements", "طرق الدفع") },
+        { key: "serveurs", label: t(lang, "Employés", "العمّال") },
+        { key: "lieux", label: t(lang, "Lieux & Prix", "الأماكن والأسعار") },
+        { key: "parametres", label: t(lang, "Paramètres", "الإعدادات") },
+      ]
+    : [
+        { key: "caisse", label: t(lang, "Caisse", "الصندوق") },
+        { key: "nouvelle", label: t(lang, "Nouvelle Commande", "طلب جديد") },
+      ];
 
   const titles: Record<PageKey, string> = {
     caisse: t(lang, "Caisse", "الصندوق"),
@@ -58,7 +78,7 @@ export function Shell() {
   return (
     <div className="shell" dir={lang === "ar" ? "rtl" : "ltr"}>
       <header className="shell-head">
-        <h1>{titles[page]}</h1>
+        <h1>{titles[safePage]}</h1>
         <div className="head-meta">
           <button
             type="button"
@@ -79,8 +99,11 @@ export function Shell() {
           <button
             key={item.key}
             type="button"
-            className={`nav-btn ${page === item.key ? "btn-active" : "btn-ghost"}`}
-            onClick={() => setPage(item.key)}
+            className={`nav-btn ${safePage === item.key ? "btn-active" : "btn-ghost"}`}
+            onClick={() => {
+              if (!isAdmin && ADMIN_ONLY.includes(item.key)) return;
+              setPage(item.key);
+            }}
           >
             {item.label}
           </button>
@@ -89,7 +112,7 @@ export function Shell() {
           <div>
             <p className="who">{session.name}</p>
             <p className="role">
-              {session.role === "admin"
+              {isAdmin
                 ? t(lang, "Administrateur", "مدير")
                 : t(lang, "Caissier", "أمين الصندوق")}
             </p>
@@ -101,14 +124,14 @@ export function Shell() {
       </aside>
 
       <main className="shell-main">
-        {page === "caisse" && <Caisse />}
-        {page === "nouvelle" && <OrderPage />}
-        {page === "rapports" && <Reports />}
-        {page === "produits" && <Produits />}
-        {page === "paiements" && <Paiements />}
-        {page === "serveurs" && <Serveurs />}
-        {page === "lieux" && <Lieux />}
-        {page === "parametres" && <Parametres />}
+        {safePage === "caisse" && <Caisse />}
+        {safePage === "nouvelle" && <OrderPage />}
+        {safePage === "rapports" && isAdmin ? <Reports /> : null}
+        {safePage === "produits" && isAdmin ? <Produits /> : null}
+        {safePage === "paiements" && isAdmin ? <Paiements /> : null}
+        {safePage === "serveurs" && isAdmin ? <Serveurs /> : null}
+        {safePage === "lieux" && isAdmin ? <Lieux /> : null}
+        {safePage === "parametres" && isAdmin ? <Parametres /> : null}
       </main>
 
       {toast ? <div className="toast">{toast}</div> : null}

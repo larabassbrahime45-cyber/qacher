@@ -19,7 +19,7 @@ import type {
 } from "./types";
 import { currentShift, newId, nowIso } from "./util";
 
-const STORAGE_KEY = "adalya-web-data-v1";
+const STORAGE_KEY = "adalya-web-data-v2";
 const SESSION_KEY = "adalya-web-session";
 
 function normalizeData(parsed: AppData): AppData {
@@ -71,10 +71,12 @@ interface StoreApi {
   page: PageKey;
   cart: CartState;
   toast: string;
+  needsSetup: boolean;
   setPage: (p: PageKey) => void;
   setLang: (lang: "fr" | "ar") => void;
   login: (userId: string, pin: string) => string | null;
   logout: () => void;
+  completeSetup: (adminPin: string, caissierPin: string) => string | null;
   showToast: (msg: string) => void;
   saveData: (next: AppData) => void;
   updateSettings: (patch: Partial<Settings>) => void;
@@ -144,10 +146,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [data, persist],
   );
 
+  const needsSetup = useMemo(() => {
+    const admin = data.users.find((u) => u.role === "admin");
+    const caiss = data.users.find((u) => u.role === "caissier");
+    return !admin?.pin || !caiss?.pin;
+  }, [data.users]);
+
   const login = useCallback(
     (userId: string, pin: string) => {
       const u = data.users.find((x) => x.id === userId);
-      if (!u || u.pin !== pin.trim()) return "bad_pin";
+      if (!u || !u.pin || u.pin !== pin.trim()) return "bad_pin";
       if (u.role !== "admin" && u.role !== "caissier") return "bad_role";
       setSession(u);
       sessionStorage.setItem(SESSION_KEY, u.id);
@@ -155,6 +163,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null;
     },
     [data.users],
+  );
+
+  const completeSetup = useCallback(
+    (adminPin: string, caissierPin: string) => {
+      const a = adminPin.trim();
+      const c = caissierPin.trim();
+      if (a.length < 4 || a.length > 6 || !/^\d+$/.test(a)) return "bad_admin";
+      if (c.length < 4 || c.length > 6 || !/^\d+$/.test(c)) return "bad_caissier";
+      if (a === c) return "same";
+      const users = data.users.map((u) => {
+        if (u.role === "admin") return { ...u, pin: a };
+        if (u.role === "caissier") return { ...u, pin: c };
+        return u;
+      });
+      const admin = users.find((u) => u.role === "admin");
+      persist({ ...data, users });
+      if (admin) {
+        setSession(admin);
+        sessionStorage.setItem(SESSION_KEY, admin.id);
+        setPage("caisse");
+      }
+      return null;
+    },
+    [data, persist],
   );
 
   const logout = useCallback(() => {
@@ -352,10 +384,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       page,
       cart,
       toast,
+      needsSetup,
       setPage,
       setLang,
       login,
       logout,
+      completeSetup,
       showToast,
       saveData,
       updateSettings,
@@ -375,10 +409,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session,
       page,
       cart,
+      needsSetup,
       toast,
       setLang,
       login,
       logout,
+      completeSetup,
       showToast,
       saveData,
       updateSettings,

@@ -10,10 +10,7 @@ npm install
 npm run dev
 ```
 
-## Comptes
-
-- **admin** — PIN `1234`
-- **Caissier** — PIN `1111`
+Au premier lancement, choisissez les PIN admin et caissier (aucun code n'est prédéfini dans l'app).
 
 Les données restent dans le navigateur (`localStorage`). Sauvegarde / restauration JSON depuis Paramètres.
 

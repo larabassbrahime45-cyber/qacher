@@ -85,9 +85,10 @@ export function createSeed(): AppData {
   const l3: Location = { id: newId(), name: "Intérieur", prices: {} };
   const locations = [l1, l2, l3];
 
+  // PINs are empty until the owner chooses them on first launch (no defaults in the bundle).
   const users: User[] = [
-    { id: newId(), name: "admin", role: "admin", pin: "1234", shift: "", locationIds: [] },
-    { id: newId(), name: "Caissier", role: "caissier", pin: "1111", shift: "", locationIds: [] },
+    { id: newId(), name: "admin", role: "admin", pin: "", shift: "", locationIds: [] },
+    { id: newId(), name: "Caissier", role: "caissier", pin: "", shift: "", locationIds: [] },
     {
       id: newId(),
       name: "Serveur Matin",
