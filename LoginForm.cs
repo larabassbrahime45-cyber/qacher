@@ -19,7 +19,7 @@ namespace Adalya
 
         public LoginForm()
         {
-            Text = "Adalya — Connexion";
+            Text = "Adalya 2 — Connexion";
             BackColor = Ui.Bg;
             StartPosition = FormStartPosition.CenterScreen;
             FormBorderStyle = FormBorderStyle.FixedSingle;

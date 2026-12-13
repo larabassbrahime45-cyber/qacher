@@ -215,7 +215,8 @@ namespace Adalya
 
         public static void Init()
         {
-            // dossier "data" à côté de l'exe si possible, sinon %AppData%\AdalyaNatif
+            // dossier "data" à côté de l'exe (ex. C:\Adalya2\data) — séparé de l'ancienne app.
+            // Fallback : %AppData%\AdalyaNatif2 (pas AdalyaNatif, pour ne pas mélanger les données).
             string exeDir = AppDomain.CurrentDomain.BaseDirectory;
             string local = Path.Combine(exeDir, "data");
             try
@@ -228,7 +229,7 @@ namespace Adalya
             }
             catch
             {
-                string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdalyaNatif");
+                string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AdalyaNatif2");
                 if (!Directory.Exists(app)) Directory.CreateDirectory(app);
                 DataDir = app;
             }

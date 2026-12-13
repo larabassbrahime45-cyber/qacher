@@ -43,7 +43,7 @@ namespace Adalya
 
         public MainForm()
         {
-            Text = "Adalya — Système de Caisse";
+            Text = "Adalya 2 — Système de Caisse";
             BackColor = Ui.Bg;
             StartPosition = FormStartPosition.CenterScreen;
             WindowState = FormWindowState.Maximized;

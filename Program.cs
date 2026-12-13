@@ -13,9 +13,10 @@ namespace Adalya
         [STAThread]
         static void Main()
         {
-            // Instance unique
+            // Instance unique (mutex différent de l'ancienne version "AdalyaNatifPOS"
+            // pour pouvoir faire tourner les DEUX apps côte à côte sur le même PC).
             bool created;
-            Mutex mx = new Mutex(true, "AdalyaNatifPOS", out created);
+            Mutex mx = new Mutex(true, "AdalyaNatifPOS2", out created);
             if (!created) return;
 
             Application.EnableVisualStyles();
@@ -24,7 +25,7 @@ namespace Adalya
             try { Store.Init(); }
             catch (Exception ex)
             {
-                MessageBox.Show("Erreur de démarrage : " + ex.Message, "Adalya",
+                MessageBox.Show("Erreur de démarrage : " + ex.Message, "Adalya 2",
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
