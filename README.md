@@ -1,19 +1,21 @@
-# Adalya
+# Adalya 2
 
-Système de caisse restaurant-café.
+Caisse restaurant-café — projet **indépendant**.
 
-## Version native Windows
+## Installation (Windows)
 
-À la racine : application WinForms (`.exe`) — voir `LISEZMOI-NATIF.txt`.
+1. Téléchargez le ZIP : https://github.com/larabassbrahime45-cyber/qacher/archive/refs/heads/main.zip  
+2. Extraire le dossier.  
+3. Double-cliquer **`INSTALL.bat`**.  
+4. Lancer **Adalya 2** depuis le Bureau (`C:\Adalya2\Adalya2.exe`).
 
-Sur le PC caisse : copiez `Adalya.exe` + `Adalya.exe.config`, ou recompilez avec `Construire-Natif.bat` après mise à jour du code (lieux sans tables, prix par lieu, cartes employés, thème ardoise/cyan).
+Données : `C:\Adalya2\data\`  
+E-mail des rapports : Paramètres → mot de passe d'application Gmail.
 
-## Version web
+## Version web (optionnelle)
 
-Dossier [`web/`](web/) — même fonctionnalités principales dans le navigateur (pour itérer rapidement).
+Dossier [`web/`](web/) — pour tester dans le navigateur.
 
 ```bash
 cd web && npm install && npm run dev
 ```
-
-Au premier lancement web, choisissez les PIN admin et caissier.

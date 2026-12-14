@@ -434,7 +434,7 @@ namespace Adalya
             }
             if (o.Status != "cancelled")
             {
-                Button b3 = Ui.Ghost(I18n.T("Imprimer le ticket", "طباعة التذكرة"), w, 48);
+                Button b3 = Ui.Ghost(I18n.T("Réimprimer le ticket", "إعادة طباعة التذكرة"), w, 48);
                 b3.Click += delegate
                 {
                     f.Close();
@@ -584,7 +584,7 @@ namespace Adalya
             tot.Location = new Point(16, 330);
             f.Controls.Add(tot);
 
-            Button pr = Ui.Ghost(I18n.T("Imprimer", "طباعة"), 140, 46);
+            Button pr = Ui.Ghost(I18n.T("Réimprimer", "إعادة طباعة"), 140, 46);
             pr.Location = new Point(160, 368);
             pr.Click += delegate
             {

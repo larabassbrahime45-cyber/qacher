@@ -79,12 +79,14 @@ namespace Adalya
             if (_paySel.Items.Count > 0) _paySel.SelectedIndex = sel;
             foot.Controls.Add(_paySel);
 
-            Button bSave = Ui.Ghost(string.IsNullOrEmpty(_cart.EditId) ? I18n.T("Enregistrer (payer plus tard)", "تسجيل (الدفع لاحقًا)") : I18n.T("Enregistrer les modifications", "حفظ التعديلات"), 160, 62);
+            Button bSave = Ui.Ghost(string.IsNullOrEmpty(_cart.EditId)
+                ? I18n.T("Enregistrer + imprimer", "تسجيل + طباعة")
+                : I18n.T("Enregistrer + imprimer", "حفظ + طباعة"), 160, 62);
             bSave.Location = new Point(10, 96);
             bSave.Click += delegate { SaveOrder(false); };
             foot.Controls.Add(bSave);
 
-            Button bPay = Ui.Gold1(I18n.T("Encaisser (payé)", "تحصيل (مدفوع)"), 160, 62);
+            Button bPay = Ui.Gold1(I18n.T("Encaisser + imprimer", "تحصيل + طباعة"), 160, 62);
             bPay.Location = new Point(178, 96);
             bPay.Click += delegate { SaveOrder(true); };
             foot.Controls.Add(bPay);
@@ -459,7 +461,9 @@ namespace Adalya
                 if (encaisser) { ord.Status = "paid"; ord.PaymentId = payId; ord.PaymentName = payName; ord.PaidAt = nowIso; }
                 if (!Store.Save()) return;
                 Toast((encaisser ? I18n.T("Commande encaissée", "تم التحصيل") : I18n.T("Commande modifiée", "تم تعديل الطلب")) + " — " + Util.Money(ord.Total));
-                string errE; Printing.PrintTicket(ord, encaisser ? "recu" : "bon", out errE);
+                string errE;
+                if (!Printing.PrintTicket(ord, encaisser ? "recu" : "bon", out errE))
+                    Toast(I18n.T("Impression : ", "الطباعة: ") + errE);
                 string rp = string.IsNullOrEmpty(_cart.ReturnPage) ? "caisse" : _cart.ReturnPage;
                 _cart.Reset(); Go(rp);
                 return;
@@ -487,7 +491,9 @@ namespace Adalya
             Store.Orders.Add(o);
             if (!Store.Save()) { Store.Orders.Remove(o); return; }
             Toast((encaisser ? I18n.T("Commande encaissée", "تم التحصيل") : I18n.T("Commande enregistrée", "تم تسجيل الطلب")) + " — " + Util.Money(o.Total));
-            string err; Printing.PrintTicket(o, encaisser ? "recu" : "bon", out err);
+            string err;
+            if (!Printing.PrintTicket(o, encaisser ? "recu" : "bon", out err))
+                Toast(I18n.T("Impression : ", "الطباعة: ") + err);
             _cart.Reset();
             Go("nouvelle");
         }
