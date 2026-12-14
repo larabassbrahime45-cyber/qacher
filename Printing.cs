@@ -18,76 +18,6 @@ namespace Adalya
     {
         // ------------- TICKET 72 mm -------------
         // type = "bon" (avant paiement) | "recu" (après encaissement)
-        // Imprimantes virtuelles qui ouvrent "Enregistrer sous..." — interdites pour les tickets.
-        public static bool IsFilePrinter(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return false;
-            string n = name.ToLowerInvariant();
-            return n.IndexOf("pdf") >= 0
-                || n.IndexOf("xps") >= 0
-                || n.IndexOf("onenote") >= 0
-                || n.IndexOf("fax") >= 0
-                || n.IndexOf("microsoft print to") >= 0
-                || n.IndexOf("send to onenote") >= 0
-                || n.IndexOf("document writer") >= 0;
-        }
-
-        /// <summary>True si le nom ressemble à une imprimante ticket (Rongta USB, etc.).</summary>
-        public static bool IsTicketPrinterName(string name)
-        {
-            if (string.IsNullOrEmpty(name) || IsFilePrinter(name)) return false;
-            string n = name.ToLowerInvariant();
-            return n.IndexOf("rongta") >= 0
-                || n.IndexOf("rpp") >= 0
-                || n.IndexOf("rp80") >= 0
-                || n.IndexOf("rp58") >= 0
-                || n.IndexOf("pos-") >= 0
-                || n.IndexOf("pos ") >= 0
-                || n.IndexOf("thermal") >= 0
-                || n.IndexOf("receipt") >= 0
-                || n.IndexOf("ticket") >= 0
-                || n.IndexOf("80mm") >= 0
-                || n.IndexOf("58mm") >= 0
-                || n.IndexOf("xp-") >= 0
-                || n.IndexOf("xprinter") >= 0
-                || n.IndexOf("epson tm") >= 0;
-        }
-
-        /// <summary>Liste des imprimantes utilisables pour tickets (sans PDF).</summary>
-        public static List<string> ListTicketPrinters()
-        {
-            List<string> list = new List<string>();
-            foreach (string pr in PrinterSettings.InstalledPrinters)
-            {
-                if (!IsFilePrinter(pr)) list.Add(pr);
-            }
-            return list;
-        }
-
-        /// <summary>Choisit Rongta / ticket si possible, sinon première imprimante réelle.</summary>
-        public static string FindTicketPrinter()
-        {
-            if (!string.IsNullOrEmpty(Store.Cfg.PrinterName)
-                && !IsFilePrinter(Store.Cfg.PrinterName))
-            {
-                try
-                {
-                    PrinterSettings check = new PrinterSettings();
-                    check.PrinterName = Store.Cfg.PrinterName;
-                    if (check.IsValid) return Store.Cfg.PrinterName;
-                }
-                catch { }
-            }
-            string firstReal = null;
-            foreach (string pr in PrinterSettings.InstalledPrinters)
-            {
-                if (IsFilePrinter(pr)) continue;
-                if (IsTicketPrinterName(pr)) return pr;
-                if (firstReal == null) firstReal = pr;
-            }
-            return firstReal;
-        }
-
         public static bool PrintTicket(Order o, string type, out string error)
         {
             error = "";
@@ -95,30 +25,12 @@ namespace Adalya
             {
                 PrintDocument pd = new PrintDocument();
                 pd.PrintController = new StandardPrintController();   // AUCUN dialogue/état
-
-                string chosen = FindTicketPrinter();
-                if (string.IsNullOrEmpty(chosen))
-                {
-                    error = I18n.T(
-                        "Aucune imprimante ticket trouvée. Installez le pilote Rongta (USB).",
-                        "لا توجد طابعة تذاكر. ثبّت درايفر Rongta (USB).");
-                    return false;
-                }
-                pd.PrinterSettings.PrinterName = chosen;
+                if (!string.IsNullOrEmpty(Store.Cfg.PrinterName))
+                    pd.PrinterSettings.PrinterName = Store.Cfg.PrinterName;
                 if (!pd.PrinterSettings.IsValid)
                 {
-                    error = I18n.T(
-                        "Imprimante invalide : ",
-                        "طابعة غير صالحة: ") + chosen;
-                    return false;
-                }
-                // Ne jamais envoyer le ticket vers PDF/XPS (fenêtre "enregistrer sur le PC")
-                if (IsFilePrinter(pd.PrinterSettings.PrinterName))
-                {
-                    error = I18n.T(
-                        "Choisissez l'imprimante ticket dans Paramètres (pas PDF / enregistrer).",
-                        "اختر طابعة التذاكر من الإعدادات (وليس PDF / حفظ ملف).");
-                    return false;
+                    // imprimante enregistrée introuvable -> défaut Windows
+                    pd.PrinterSettings = new PrinterSettings();
                 }
                 // 72 mm = 2.835 pouces = 283 centièmes ; hauteur généreuse (le rouleau coupe)
                 PaperSize ps = new PaperSize("Ticket72", 283, 1400);
