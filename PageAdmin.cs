@@ -678,32 +678,54 @@ namespace Adalya
             y += 66;
 
             // --- imprimante ---
-            y = SectionTitle(scroll, I18n.T("Imprimante ticket (impression directe)", "طابعة التذاكر"), y);
+            y = SectionTitle(scroll, I18n.T("Imprimante ticket (Rongta USB)", "طابعة التذاكر (Rongta USB)"), y);
             ComboBox cbPr = Ui.Cb(360, 11f);
             cbPr.Location = new Point(12, y);
-            cbPr.Items.Add(I18n.T("(Imprimante par défaut de Windows)", "(الطابعة الافتراضية)"));
+            cbPr.Items.Add(I18n.T("(Auto : Rongta / ticket USB)", "(تلقائي: Rongta / تذاكر USB)"));
             int selPr = 0, ip = 1;
-            foreach (string pr in PrinterSettings.InstalledPrinters)
+            string autoPick = Printing.FindTicketPrinter();
+            List<string> ticketPrinters = Printing.ListTicketPrinters();
+            foreach (string pr in ticketPrinters)
             {
-                // Ne pas proposer PDF/XPS (évite la fenêtre "enregistrer sur le PC")
-                string low = pr.ToLowerInvariant();
-                if (low.IndexOf("pdf") >= 0 || low.IndexOf("xps") >= 0 || low.IndexOf("onenote") >= 0
-                    || low.IndexOf("fax") >= 0 || low.IndexOf("document writer") >= 0)
-                    continue;
                 cbPr.Items.Add(pr);
-                if (pr == Store.Cfg.PrinterName) selPr = ip;
+                if (!string.IsNullOrEmpty(Store.Cfg.PrinterName) && pr == Store.Cfg.PrinterName) selPr = ip;
+                else if (selPr == 0 && string.IsNullOrEmpty(Store.Cfg.PrinterName)
+                    && autoPick != null && pr == autoPick) selPr = ip;
                 ip++;
             }
-            cbPr.SelectedIndex = selPr;
+            if (cbPr.Items.Count > 0) cbPr.SelectedIndex = Math.Min(selPr, cbPr.Items.Count - 1);
             scroll.Controls.Add(cbPr);
+
+            if (ticketPrinters.Count == 0)
+            {
+                Label noPr = Ui.Lbl(I18n.T("Aucune imprimante détectée — installez le pilote Rongta puis rouvrez Paramètres.", "لا طابعة ظاهرة — ثبّت درايفر Rongta ثم أعد فتح الإعدادات."), 8.5f, false, Ui.Red);
+                noPr.Location = new Point(12, y + 36);
+                noPr.AutoSize = true;
+                scroll.Controls.Add(noPr);
+                y += 28;
+            }
+            else if (!string.IsNullOrEmpty(autoPick))
+            {
+                Label hintPr = Ui.Lbl(I18n.T("Détectée : ", "المكتشفة: ") + autoPick, 8.5f, false, Ui.Muted);
+                hintPr.Location = new Point(12, y + 36);
+                hintPr.AutoSize = true;
+                scroll.Controls.Add(hintPr);
+                y += 22;
+            }
 
             Button bPrSave = Ui.Gold1(I18n.T("Enregistrer", "حفظ"), 130, 40);
             bPrSave.Location = new Point(384, y - 2);
             bPrSave.Click += delegate
             {
-                Store.Cfg.PrinterName = (cbPr.SelectedIndex <= 0) ? "" : (string)cbPr.Items[cbPr.SelectedIndex];
+                if (cbPr.SelectedIndex <= 0)
+                    Store.Cfg.PrinterName = ""; // Auto → FindTicketPrinter (Rongta)
+                else
+                    Store.Cfg.PrinterName = (string)cbPr.Items[cbPr.SelectedIndex];
                 Store.Save();
-                Toast(I18n.T("Imprimante enregistrée", "تم حفظ الطابعة"));
+                Toast(I18n.T("Imprimante enregistrée", "تم حفظ الطابعة")
+                    + (string.IsNullOrEmpty(Store.Cfg.PrinterName)
+                        ? (" — Auto: " + (Printing.FindTicketPrinter() ?? "?"))
+                        : (" — " + Store.Cfg.PrinterName)));
             };
             scroll.Controls.Add(bPrSave);
 
@@ -711,6 +733,10 @@ namespace Adalya
             bPrTest.Location = new Point(522, y - 2);
             bPrTest.Click += delegate
             {
+                // enregistrer le choix affiché avant le test
+                if (cbPr.SelectedIndex <= 0) Store.Cfg.PrinterName = "";
+                else Store.Cfg.PrinterName = (string)cbPr.Items[cbPr.SelectedIndex];
+                Store.Save();
                 string err;
                 bool ok = Printing.TestPrint(out err);
                 Toast(ok ? I18n.T("Ticket test envoyé", "أُرسلت تذكرة الاختبار") : (I18n.T("ÉCHEC : ", "فشل: ") + err));
